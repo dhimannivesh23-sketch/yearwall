@@ -89,11 +89,11 @@ for idx_m, (yr, mo) in enumerate(month_entries):
     m_label = MONTHS[mo - 1].capitalize()
 
     d.text(
-        (x_start * S, y_cursor * S),
+        ((x_start + grid_w / 2) * S, y_cursor * S),
         m_label,
         font=f_month,
         fill="#e5774f" if (yr == now.year and mo == now.month) else "#f2f2f7",
-        anchor="lt",
+        anchor="mt",
     )
 
     y_grid = y_cursor + title_to_grid
