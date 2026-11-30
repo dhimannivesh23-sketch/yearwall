@@ -22,14 +22,15 @@ for offset in (-1, 0, 1):
     month_entries.append((yr, mo))
 
 
-def load_font(px_size):
-    candidates = [
-        "SF-Pro-Display-Semibold.ttf",
-        "SF-Pro.ttf",
-        "Inter-SemiBold.ttf",
-        "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf",
-        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
-    ]
+INTER = "/usr/share/fonts/opentype/inter/Inter-%s.otf"
+FALLBACK = [
+    "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
+    "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+]
+
+
+def load_font(px_size, weight="Medium"):
+    candidates = [INTER % weight] + FALLBACK
     for path in candidates:
         if os.path.exists(path):
             return ImageFont.truetype(path, int(round(px_size)))
@@ -49,7 +50,7 @@ x_start = box_left
 top_weekday_gap = 34
 title_to_grid = 28
 row_step = 52
-month_gap = 24
+month_gap = 34
 
 month_heights = []
 total_months_h = 0
@@ -61,7 +62,7 @@ for yr, mo in month_entries:
     total_months_h += mh
 
 total_months_h += month_gap * max(0, len(month_entries) - 1)
-countdown_gap = 48                   # Aakhiri dot ke kaafi neeche clean gap ke liye
+countdown_gap = 36                   # Aakhiri dot ke kaafi neeche clean gap ke liye
 countdown_h = 36
 full_block_h = top_weekday_gap + total_months_h + countdown_gap + countdown_h
 
@@ -71,10 +72,10 @@ y_week_top = max(895, min(1875 - full_block_h, 902))
 img = Image.new("RGB", (W * S, H * S), "#161616")
 d = ImageDraw.Draw(img)
 
-f_month = load_font(23 * S)
-f_week = load_font(18 * S)
-f_num = load_font(18 * S)
-f_meta = load_font(23 * S)
+f_month = load_font(23 * S, "Medium")
+f_week = load_font(18 * S, "Regular")
+f_num = load_font(18 * S, "Medium")
+f_meta = load_font(23 * S, "Regular")
 
 # Top weekdays (ek baar)
 for c, wd in enumerate(WEEKDAYS):
@@ -132,7 +133,8 @@ y_meta = last_dot_bottom + countdown_gap
 
 end_of_year = date(now.year, 12, 31)
 days_left = max(0, (end_of_year - today_date).days)
-label_text = f"{days_left} day left" if days_left == 1 else f"{days_left} days left"
+label_text = (f"{days_left} day left in {now.year}" if days_left == 1
+              else f"{days_left} days left in {now.year}")
 
 d.text(
     ((x_start + grid_w / 2) * S, y_meta * S),
