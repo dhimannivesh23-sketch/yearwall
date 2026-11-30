@@ -29,44 +29,54 @@ def load_font(px_size):
     return ImageFont.load_default()
 
 
-# Clock width ke saath align + 0.5 size kam
+# Red box horizontal proportion (centered cleanly inside screen)
 cols = 7
-x_start = 114
-grid_w = W - 2 * x_start          # 951px wide
-size = 44                         # 0.5 step down from 46
+box_left = 205
+box_right = W - 164              # ~810px proportional width inside red box
+grid_w = box_right - box_left
+size = 42                        # Clean, readable circle size
 gap = (grid_w - cols * size) / (cols - 1)
 col_step = size + gap
+x_start = box_left
 
-top_weekday_gap = 36
-title_to_grid = 28
-row_step = 53                     # Thoda compact taaki days left upar aaye
-month_gap = 22
+# Red box vertical proportion (clock ke neeche se bottom widgets ke upar tak)
+box_top = 920
+box_bottom = 1845
+meta_gap = 26
+meta_h = 34
+max_content_h = (box_bottom - meta_gap - meta_h) - box_top
 
-month_heights = []
-total_months_h = 0
+total_rows = 0
+month_row_counts = []
 for mo in SELECTED_MONTHS:
     start_col, days = calendar.monthrange(TARGET_YEAR, mo)
     rows = (start_col + days + cols - 1) // cols
-    mh = title_to_grid + (rows - 1) * row_step + size
-    month_heights.append(mh)
-    total_months_h += mh
+    month_row_counts.append(rows)
+    total_rows += rows
 
-total_months_h += month_gap * max(0, len(SELECTED_MONTHS) - 1)
-countdown_gap = 26                # Days left ko widgets se upar clean gap dene ke liye
-countdown_h = 34
-full_block_h = top_weekday_gap + total_months_h + countdown_gap + countdown_h
+n_months = max(1, len(SELECTED_MONTHS))
+top_weekday_gap = 34
+title_to_grid = 28
 
-# Safe vertical zone: clock ke neeche aur widgets (~1925) se upar
-y_week_top = max(895, min(1870 - full_block_h, 900))
+base_fixed = top_weekday_gap + n_months * title_to_grid
+rem_h = max(180, max_content_h - base_fixed)
+row_step = min(size + 14, max(size + 8, rem_h / (total_rows + 1.45 * max(0, n_months - 1))))
+month_gap = row_step * 0.65
+
+month_heights = [title_to_grid + r * row_step for r in month_row_counts]
+total_months_h = sum(month_heights) + month_gap * max(0, n_months - 1)
+full_grid_h = top_weekday_gap + total_months_h
+
+# Center vertically inside the red box proportion
+y_week_top = box_top + max(0, (max_content_h - full_grid_h) // 2)
 
 img = Image.new("RGB", (W * S, H * S), "#161616")
 d = ImageDraw.Draw(img)
 
-# 0.5 size kam font sizes
-f_month = load_font(24.5 * S)
-f_week = load_font(19.5 * S)
-f_num = load_font(19.5 * S)
-f_meta = load_font(24.0 * S)
+f_month = load_font(23 * S)
+f_week = load_font(18 * S)
+f_num = load_font(18 * S)
+f_meta = load_font(23 * S)
 
 # Top weekdays (ek baar)
 for c, wd in enumerate(WEEKDAYS):
@@ -97,7 +107,7 @@ for idx_m, mo in enumerate(SELECTED_MONTHS):
         cy = y_grid + r * row_step + size / 2
 
         if cell_date < today_date:
-            dot_r = size * 0.25
+            dot_r = size * 0.24
             d.ellipse(
                 [(cx - dot_r) * S, (cy - dot_r) * S, (cx + dot_r) * S, (cy + dot_r) * S],
                 fill="#525257",
@@ -119,16 +129,16 @@ for idx_m, mo in enumerate(SELECTED_MONTHS):
 
     y_cursor += month_heights[idx_m] + month_gap
 
-# Aakhiri row ke thoda upar/clean gap mein "<N> days left" (widgets se safe upar)
+# Year countdown placed cleanly below the last row and well above bottom widgets
 last_dot_bottom = y_cursor - month_gap
-y_meta = min(last_dot_bottom + countdown_gap, 1875)
+y_meta = min(last_dot_bottom + meta_gap, box_bottom - 6)
 
 end_of_year = date(TARGET_YEAR, 12, 31)
 days_left = max(0, (end_of_year - today_date).days)
 label_text = f"{days_left} day left" if days_left == 1 else f"{days_left} days left"
 
 d.text(
-    ((W / 2) * S, y_meta * S),
+    ((x_start + grid_w / 2) * S, y_meta * S),
     label_text,
     font=f_meta,
     fill="#e5774f",
