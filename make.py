@@ -29,18 +29,18 @@ def load_font(px_size):
     return ImageFont.load_default()
 
 
-# 1) Balanced horizontal grid (na bahut narrow, na bahut wide)
+# Left-right spacing aur horizontal gap wahi rakha hai
 cols = 7
 size = 36
-gap = 68                           # Pehle se kaafi kam aur balanced gap
+gap = 68
 col_step = size + gap
 grid_w = cols * size + (cols - 1) * gap
-x_start = (W - grid_w) / 2         # Exact left-right screen center
+x_start = (W - grid_w) / 2
 
-# 2) Vertical safe zone: clock (~840px) ke neeche aur widgets (~1910px) se upar
-safe_top = 920
-safe_bottom = 1780
-meta_height = 44
+# Red-marked lower area tak extend (widgets ~1920px se safe gap ke saath)
+safe_top = 915
+safe_bottom = 1865
+meta_height = 46
 max_content_h = safe_bottom - safe_top - meta_height
 
 total_rows = 0
@@ -52,20 +52,19 @@ for mo in SELECTED_MONTHS:
     total_rows += rows
 
 n_months = max(1, len(SELECTED_MONTHS))
-top_weekday_gap = 30
-title_to_grid = 24
+top_weekday_gap = 32
+title_to_grid = 26
 
-# Auto-fit row_step aur month_gap taaki dots kabhi safe_bottom ya text se overlap na karein
+# White circles ke beech vertical spacing zyada aur neeche tak well-spread
 base_fixed = top_weekday_gap + n_months * title_to_grid
-rem_h = max(160, max_content_h - base_fixed)
-row_step = min(size + 14, max(size + 6, rem_h / (total_rows + 1.4 * max(0, n_months - 1))))
-month_gap = row_step * 0.65
+rem_h = max(180, max_content_h - base_fixed)
+row_step = min(size + 22, max(size + 12, rem_h / (total_rows + 1.55 * max(0, n_months - 1))))
+month_gap = row_step * 0.72
 
 month_heights = [title_to_grid + r * row_step for r in month_row_counts]
 total_months_h = sum(month_heights) + month_gap * max(0, n_months - 1)
 full_grid_h = top_weekday_gap + total_months_h
 
-# Center vertically inside the safe middle band
 y_week_top = safe_top + max(0, (max_content_h - full_grid_h) // 2)
 
 img = Image.new("RGB", (W * S, H * S), "#161616")
@@ -74,9 +73,9 @@ d = ImageDraw.Draw(img)
 f_month = load_font(19 * S)
 f_week = load_font(14 * S)
 f_num = load_font(15 * S)
-f_meta = load_font(18 * S)
+f_meta = load_font(19 * S)
 
-# Top weekdays row (aligned left-to-right with grid)
+# Weekdays top mein ek baar
 for c, wd in enumerate(WEEKDAYS):
     wx = x_start + c * col_step + size / 2
     d.text((wx * S, y_week_top * S), wd, font=f_week, fill="#7a7a80", anchor="mm")
@@ -105,6 +104,7 @@ for idx_m, mo in enumerate(SELECTED_MONTHS):
         cy = y_grid + r * row_step + size / 2
 
         if cell_date < today_date:
+            # Passed dates: size aur spacing pehle jaisa hi
             dot_r = size * 0.20
             d.ellipse(
                 [(cx - dot_r) * S, (cy - dot_r) * S, (cx + dot_r) * S, (cy + dot_r) * S],
@@ -118,6 +118,7 @@ for idx_m, mo in enumerate(SELECTED_MONTHS):
             )
             d.text((cx * S, cy * S), str(day), font=f_num, fill="#ffffff", anchor="mm")
         else:
+            # Future white circles: size same, vertical row_step zyada
             dot_r = size / 2
             d.ellipse(
                 [(cx - dot_r) * S, (cy - dot_r) * S, (cx + dot_r) * S, (cy + dot_r) * S],
@@ -127,14 +128,13 @@ for idx_m, mo in enumerate(SELECTED_MONTHS):
 
     y_cursor += month_heights[idx_m] + month_gap
 
-# Year countdown hamesha sabhi dots ke neeche aur widgets se upar
+# Year countdown: red-marked lower band mein, widgets se upar
 end_of_year = date(TARGET_YEAR, 12, 31)
 days_left = max(0, (end_of_year - today_date).days)
 label_text = f"{days_left} day left" if days_left == 1 else f"{days_left} days left"
 
-# y_cursor ab aakhiri month ke bilkul neeche hai (plus month_gap tha, isliye thoda back + clean gap)
 last_dot_bottom = y_cursor - month_gap
-y_meta = min(last_dot_bottom + 24, safe_bottom)
+y_meta = min(last_dot_bottom + 28, safe_bottom)
 
 d.text(
     ((W / 2) * S, y_meta * S),
