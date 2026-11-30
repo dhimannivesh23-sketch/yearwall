@@ -4,7 +4,7 @@ from datetime import datetime, date
 from zoneinfo import ZoneInfo
 from PIL import Image, ImageDraw, ImageFont
 
-W, H, S = 1179, 2556, 2  # iPhone 15 native resolution
+W, H, S = 1179, 2556, 2
 MONTHS = ["JANUARY", "FEBRUARY", "MARCH", "APRIL", "MAY", "JUNE", "JULY",
           "AUGUST", "SEPTEMBER", "OCTOBER", "NOVEMBER", "DECEMBER"]
 WEEKDAYS = ["M", "T", "W", "T", "F", "S", "S"]
@@ -12,7 +12,7 @@ WEEKDAYS = ["M", "T", "W", "T", "F", "S", "S"]
 tz = ZoneInfo("Asia/Kolkata")
 now = datetime.now(tz)
 TARGET_YEAR = now.year
-SELECTED_MONTHS = [1, 11, 12]  # Chaaho toh aur months add kar sakte ho
+SELECTED_MONTHS = [1, 11, 12]  # Chaaho toh yahan months badal sakte ho
 
 
 def load_font(px_size):
@@ -29,22 +29,20 @@ def load_font(px_size):
     return ImageFont.load_default()
 
 
-# Red box horizontal bounds (iPhone 15 screen)
+# 1) Balanced horizontal grid (na bahut narrow, na bahut wide)
 cols = 7
-x_start = 155
-x_end = W - 155
-grid_w = x_end - x_start            # 869px wide inside red box
-size = 36                           # Clean chote dots/circles
-gap = (grid_w - cols * size) / (cols - 1)  # ~108.8px horizontal spacing across red box
+size = 36
+gap = 68                           # Pehle se kaafi kam aur balanced gap
 col_step = size + gap
+grid_w = cols * size + (cols - 1) * gap
+x_start = (W - grid_w) / 2         # Exact left-right screen center
 
-# Red box vertical bounds (clock ke neeche se bottom widgets ke upar tak)
-box_top = 925
-box_bottom = 1835
-meta_reserve = 38                   # Neeche "X days left" ke liye jagah
-available_for_grid = (box_bottom - meta_reserve) - box_top
+# 2) Vertical safe zone: clock (~840px) ke neeche aur widgets (~1910px) se upar
+safe_top = 920
+safe_bottom = 1780
+meta_height = 44
+max_content_h = safe_bottom - safe_top - meta_height
 
-# Rows count nikal kar vertical spacing ko red box ke andar auto-fit karna
 total_rows = 0
 month_row_counts = []
 for mo in SELECTED_MONTHS:
@@ -54,35 +52,35 @@ for mo in SELECTED_MONTHS:
     total_rows += rows
 
 n_months = max(1, len(SELECTED_MONTHS))
-top_weekday_gap = 34
-title_to_grid = 28
+top_weekday_gap = 30
+title_to_grid = 24
 
-# Auto-adjusted row_step aur month_gap taaki kabhi red box ke neeche na nikle
+# Auto-fit row_step aur month_gap taaki dots kabhi safe_bottom ya text se overlap na karein
 base_fixed = top_weekday_gap + n_months * title_to_grid
-rem_h = max(180, available_for_grid - base_fixed)
-row_step = min(size + 18, max(size + 8, rem_h / (total_rows + 1.6 * max(0, n_months - 1))))
-month_gap = row_step * 0.75
+rem_h = max(160, max_content_h - base_fixed)
+row_step = min(size + 14, max(size + 6, rem_h / (total_rows + 1.4 * max(0, n_months - 1))))
+month_gap = row_step * 0.65
 
 month_heights = [title_to_grid + r * row_step for r in month_row_counts]
 total_months_h = sum(month_heights) + month_gap * max(0, n_months - 1)
-full_h = top_weekday_gap + total_months_h
+full_grid_h = top_weekday_gap + total_months_h
 
-y_week_top = box_top + max(0, (available_for_grid - full_h) // 2)
+# Center vertically inside the safe middle band
+y_week_top = safe_top + max(0, (max_content_h - full_grid_h) // 2)
 
 img = Image.new("RGB", (W * S, H * S), "#161616")
 d = ImageDraw.Draw(img)
 
-f_month = load_font(20 * S)
-f_week = load_font(15 * S)
+f_month = load_font(19 * S)
+f_week = load_font(14 * S)
 f_num = load_font(15 * S)
 f_meta = load_font(18 * S)
 
-# 1) Weekdays sirf ek baar red box ke top mein
+# Top weekdays row (aligned left-to-right with grid)
 for c, wd in enumerate(WEEKDAYS):
     wx = x_start + c * col_step + size / 2
     d.text((wx * S, y_week_top * S), wd, font=f_week, fill="#7a7a80", anchor="mm")
 
-# 2) Months red box ke andar
 y_cursor = y_week_top + top_weekday_gap
 today_date = now.date()
 
@@ -129,18 +127,21 @@ for idx_m, mo in enumerate(SELECTED_MONTHS):
 
     y_cursor += month_heights[idx_m] + month_gap
 
-# 3) Year countdown red box ke bottom edge ke theek upar
+# Year countdown hamesha sabhi dots ke neeche aur widgets se upar
 end_of_year = date(TARGET_YEAR, 12, 31)
 days_left = max(0, (end_of_year - today_date).days)
 label_text = f"{days_left} day left" if days_left == 1 else f"{days_left} days left"
 
-y_meta = min(y_cursor + 6, box_bottom - 4)
+# y_cursor ab aakhiri month ke bilkul neeche hai (plus month_gap tha, isliye thoda back + clean gap)
+last_dot_bottom = y_cursor - month_gap
+y_meta = min(last_dot_bottom + 24, safe_bottom)
+
 d.text(
     ((W / 2) * S, y_meta * S),
     label_text,
     font=f_meta,
     fill="#e5774f",
-    anchor="mb",
+    anchor="mt",
 )
 
 img.resize((W, H), Image.LANCZOS).save("wallpaper.png")
