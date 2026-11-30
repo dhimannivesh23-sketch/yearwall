@@ -1,4 +1,5 @@
 import os
+import re
 import calendar
 from datetime import datetime, date
 from zoneinfo import ZoneInfo
@@ -8,6 +9,46 @@ W, H, S = 1179, 2556, 2
 MONTHS = ["JANUARY", "FEBRUARY", "MARCH", "APRIL", "MAY", "JUNE", "JULY",
           "AUGUST", "SEPTEMBER", "OCTOBER", "NOVEMBER", "DECEMBER"]
 WEEKDAYS = ["S", "M", "T", "W", "T", "F", "S"]
+
+COLORS = {
+    "gold": "#f2b705", "blue": "#4ea8ff", "green": "#3fb87f", "pink": "#ff6fae",
+    "red": "#e5484d", "teal": "#2dd4bf", "purple": "#a78bfa", "holiday": "#a78bfa",
+}
+
+
+def parse_date(text):
+    """05-01-2027 (din-mahina-saal) ya 2027-01-05 dono chalega. / aur . bhi chalega."""
+    p = [x for x in re.split(r"[-/.]", text) if x]
+    if len(p) != 3 or not all(x.isdigit() for x in p):
+        return None
+    try:
+        if len(p[0]) == 4:
+            return date(int(p[0]), int(p[1]), int(p[2]))
+        return date(int(p[2]), int(p[1]), int(p[0]))
+    except ValueError:
+        return None
+
+
+def load_marks(path):
+    """events.txt: har line `05-01-2027 blue`. Galat line chhod di jati hai, crash nahi hota."""
+    marks = {}
+    if not os.path.exists(path):
+        return marks
+    with open(path, encoding="utf-8") as fh:
+        for line in fh:
+            line = line.split("#", 1)[0].strip()
+            if not line:
+                continue
+            parts = line.split()
+            dt = parse_date(parts[0])
+            if dt is None:
+                continue
+            kind = parts[1].lower() if len(parts) > 1 and parts[1].lower() in COLORS else "gold"
+            marks[dt] = kind
+    return marks
+
+
+MARKS = load_marks(os.path.join(os.path.dirname(os.path.abspath(__file__)), "events.txt"))
 
 tz = ZoneInfo("Asia/Kolkata")
 now = datetime.now(tz)
@@ -119,6 +160,21 @@ for idx_m, (yr, mo) in enumerate(month_entries):
                 fill="#e5774f",
             )
             d.text((cx * S, cy * S), str(day), font=f_num, fill="#ffffff", anchor="mm")
+        elif cell_date in MARKS:
+            kind = MARKS[cell_date]
+            col = COLORS[kind]
+            dot_r = size / 2
+            if kind != "holiday":                  # event: dot + patli ring
+                ring = dot_r + 7
+                d.ellipse(
+                    [(cx - ring) * S, (cy - ring) * S, (cx + ring) * S, (cy + ring) * S],
+                    outline=col, width=2 * S,
+                )
+            d.ellipse(
+                [(cx - dot_r) * S, (cy - dot_r) * S, (cx + dot_r) * S, (cy + dot_r) * S],
+                fill=col,
+            )
+            d.text((cx * S, cy * S), str(day), font=f_num, fill="#161616", anchor="mm")
         else:
             dot_r = size / 2
             d.ellipse(
