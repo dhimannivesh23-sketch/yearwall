@@ -25,22 +25,22 @@ def load_font(px_size):
     ]
     for path in candidates:
         if os.path.exists(path):
-            return ImageFont.truetype(path, px_size)
+            return ImageFont.truetype(path, int(round(px_size)))
     return ImageFont.load_default()
 
 
-# Clock width ke saath align + 1 size aur up circles & text
+# Clock width ke saath align + 0.5 size kam
 cols = 7
 x_start = 114
 grid_w = W - 2 * x_start          # 951px wide
-size = 46                         # 1 size up from 42
+size = 44                         # 0.5 step down from 46
 gap = (grid_w - cols * size) / (cols - 1)
 col_step = size + gap
 
-top_weekday_gap = 40
-title_to_grid = 32
-row_step = 58                     # Bade circles ke liye clean vertical gap
-month_gap = 28
+top_weekday_gap = 36
+title_to_grid = 28
+row_step = 53                     # Thoda compact taaki days left upar aaye
+month_gap = 22
 
 month_heights = []
 total_months_h = 0
@@ -52,21 +52,21 @@ for mo in SELECTED_MONTHS:
     total_months_h += mh
 
 total_months_h += month_gap * max(0, len(SELECTED_MONTHS) - 1)
-countdown_gap = 34
-countdown_h = 38
+countdown_gap = 26                # Days left ko widgets se upar clean gap dene ke liye
+countdown_h = 34
 full_block_h = top_weekday_gap + total_months_h + countdown_gap + countdown_h
 
-# Clock ke neeche aur bottom widgets se upar safe space
-y_week_top = max(895, min(1875 - full_block_h, 902))
+# Safe vertical zone: clock ke neeche aur widgets (~1925) se upar
+y_week_top = max(895, min(1870 - full_block_h, 900))
 
 img = Image.new("RGB", (W * S, H * S), "#161616")
 d = ImageDraw.Draw(img)
 
-# 1 size up font sizes
-f_month = load_font(25 * S)
-f_week = load_font(20 * S)
-f_num = load_font(20 * S)
-f_meta = load_font(25 * S)
+# 0.5 size kam font sizes
+f_month = load_font(24.5 * S)
+f_week = load_font(19.5 * S)
+f_num = load_font(19.5 * S)
+f_meta = load_font(24.0 * S)
 
 # Top weekdays (ek baar)
 for c, wd in enumerate(WEEKDAYS):
@@ -97,7 +97,7 @@ for idx_m, mo in enumerate(SELECTED_MONTHS):
         cy = y_grid + r * row_step + size / 2
 
         if cell_date < today_date:
-            dot_r = size * 0.26
+            dot_r = size * 0.25
             d.ellipse(
                 [(cx - dot_r) * S, (cy - dot_r) * S, (cx + dot_r) * S, (cy + dot_r) * S],
                 fill="#525257",
@@ -119,9 +119,9 @@ for idx_m, mo in enumerate(SELECTED_MONTHS):
 
     y_cursor += month_heights[idx_m] + month_gap
 
-# Aakhiri row ke bilkul neeche "<N> days left"
+# Aakhiri row ke thoda upar/clean gap mein "<N> days left" (widgets se safe upar)
 last_dot_bottom = y_cursor - month_gap
-y_meta = last_dot_bottom + countdown_gap
+y_meta = min(last_dot_bottom + countdown_gap, 1875)
 
 end_of_year = date(TARGET_YEAR, 12, 31)
 days_left = max(0, (end_of_year - today_date).days)
