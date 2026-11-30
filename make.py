@@ -11,8 +11,15 @@ WEEKDAYS = ["M", "T", "W", "T", "F", "S", "S"]
 
 tz = ZoneInfo("Asia/Kolkata")
 now = datetime.now(tz)
-TARGET_YEAR = now.year
-SELECTED_MONTHS = [1, 11, 12]
+today_date = now.date()
+
+# Past month, Current month, Upcoming month (with year wrap)
+month_entries = []
+for offset in (-1, 0, 1):
+    m_idx = (now.month - 1) + offset
+    yr = now.year + (m_idx // 12)
+    mo = (m_idx % 12) + 1
+    month_entries.append((yr, mo))
 
 
 def load_font(px_size):
@@ -29,11 +36,11 @@ def load_font(px_size):
     return ImageFont.load_default()
 
 
-# Halka sa left shift, size aur spacing wahi perfect
+# Thoda horizontally chipka hua / compact width (sketch ke box jaisa)
 cols = 7
-box_left = 175
-box_right = W - 185
-grid_w = box_right - box_left
+box_left = 215
+box_right = W - 215
+grid_w = box_right - box_left        # 749px (pehle se thoda zyada tight/compact)
 size = 42
 gap = (grid_w - cols * size) / (cols - 1)
 col_step = size + gap
@@ -41,25 +48,25 @@ x_start = box_left
 
 top_weekday_gap = 34
 title_to_grid = 28
-row_step = 54
-month_gap = 26
+row_step = 52
+month_gap = 24
 
 month_heights = []
 total_months_h = 0
-for mo in SELECTED_MONTHS:
-    start_col, days = calendar.monthrange(TARGET_YEAR, mo)
+for yr, mo in month_entries:
+    start_col, days = calendar.monthrange(yr, mo)
     rows = (start_col + days + cols - 1) // cols
     mh = title_to_grid + (rows - 1) * row_step + size
     month_heights.append(mh)
     total_months_h += mh
 
-total_months_h += month_gap * max(0, len(SELECTED_MONTHS) - 1)
-countdown_gap = 28
-countdown_h = 34
+total_months_h += month_gap * max(0, len(month_entries) - 1)
+countdown_gap = 48                   # Aakhiri dot ke kaafi neeche clean gap ke liye
+countdown_h = 36
 full_block_h = top_weekday_gap + total_months_h + countdown_gap + countdown_h
 
-# Clock (~895) ke neeche aur widgets (~1925) se upar safe space
-y_week_top = max(895, min(1870 - full_block_h, 905))
+# Clock (~895) ke neeche aur bottom widgets (~1930) se upar safe space
+y_week_top = max(895, min(1875 - full_block_h, 902))
 
 img = Image.new("RGB", (W * S, H * S), "#161616")
 d = ImageDraw.Draw(img)
@@ -75,23 +82,22 @@ for c, wd in enumerate(WEEKDAYS):
     d.text((wx * S, y_week_top * S), wd, font=f_week, fill="#8e8e93", anchor="mm")
 
 y_cursor = y_week_top + top_weekday_gap
-today_date = now.date()
 
-for idx_m, mo in enumerate(SELECTED_MONTHS):
-    start_col, days = calendar.monthrange(TARGET_YEAR, mo)
+for idx_m, (yr, mo) in enumerate(month_entries):
+    start_col, days = calendar.monthrange(yr, mo)
     m_label = MONTHS[mo - 1].capitalize()
 
     d.text(
         (x_start * S, y_cursor * S),
         m_label,
         font=f_month,
-        fill="#e5774f" if (mo == now.month and TARGET_YEAR == now.year) else "#f2f2f7",
+        fill="#e5774f" if (yr == now.year and mo == now.month) else "#f2f2f7",
         anchor="lt",
     )
 
     y_grid = y_cursor + title_to_grid
     for day in range(1, days + 1):
-        cell_date = date(TARGET_YEAR, mo, day)
+        cell_date = date(yr, mo, day)
         idx = start_col + day - 1
         c, r = idx % cols, idx // cols
         cx = x_start + c * col_step + size / 2
@@ -120,11 +126,11 @@ for idx_m, mo in enumerate(SELECTED_MONTHS):
 
     y_cursor += month_heights[idx_m] + month_gap
 
-# Aakhiri row ke bilkul neeche "<N> days left" (dots ke peeche nahi)
+# Aakhiri row ke neeche clean gap mein "<N> days left"
 last_dot_bottom = y_cursor - month_gap
-y_meta = min(last_dot_bottom + countdown_gap, 1875)
+y_meta = last_dot_bottom + countdown_gap
 
-end_of_year = date(TARGET_YEAR, 12, 31)
+end_of_year = date(now.year, 12, 31)
 days_left = max(0, (end_of_year - today_date).days)
 label_text = f"{days_left} day left" if days_left == 1 else f"{days_left} days left"
 
