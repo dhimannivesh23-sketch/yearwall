@@ -12,7 +12,7 @@ WEEKDAYS = ["M", "T", "W", "T", "F", "S", "S"]
 tz = ZoneInfo("Asia/Kolkata")
 now = datetime.now(tz)
 TARGET_YEAR = now.year
-SELECTED_MONTHS = [1, 11, 12]  # Yahan apne hisaab se months badal sakte ho
+SELECTED_MONTHS = [1, 11, 12]
 
 
 def load_font(px_size):
@@ -29,21 +29,19 @@ def load_font(px_size):
     return ImageFont.load_default()
 
 
-# 1) Clock width alignment (1179px screen par ~135px left/right margin)
+# Clock ("11:15") ke left-right edges ke saath wide alignment + bade circles/dots
 cols = 7
-x_start = 135
-grid_w = W - 2 * x_start          # 909px wide, aligned with clock edges
-size = 28                         # Compact dot/circle size jaise reference mein hai
+x_start = 118
+grid_w = W - 2 * x_start          # 943px wide
+size = 42                         # Pehle 28 tha -> ab kaafi readable circle size
 gap = (grid_w - cols * size) / (cols - 1)
 col_step = size + gap
 
-# 2) Compact vertical rhythm taaki sab kuch widgets se upar clean aaye
-top_weekday_gap = 34
-title_to_grid = 26
-row_step = 48                     # Clean vertical spacing between rows
-month_gap = 32                    # Clean gap between months
+top_weekday_gap = 38
+title_to_grid = 30
+row_step = 54                     # Bade circles ke beech clean vertical gap
+month_gap = 28
 
-# Total height calculate karke clock (~850px) ke neeche aur widgets (~1920px) se upar rakhna
 month_heights = []
 total_months_h = 0
 for mo in SELECTED_MONTHS:
@@ -55,22 +53,22 @@ for mo in SELECTED_MONTHS:
 
 total_months_h += month_gap * max(0, len(SELECTED_MONTHS) - 1)
 countdown_gap = 34
-countdown_h = 34
+countdown_h = 36
 full_block_h = top_weekday_gap + total_months_h + countdown_gap + countdown_h
 
-# Safe vertical band: y = 890 (clock ke neeche) se y = 1860 (widgets ke upar)
-y_week_top = max(890, min(1860 - full_block_h, 910))
+# Clock (~895) ke neeche aur widgets (~1930) se upar safe space
+y_week_top = max(895, min(1875 - full_block_h, 905))
 
 img = Image.new("RGB", (W * S, H * S), "#161616")
 d = ImageDraw.Draw(img)
 
-# 1pt larger crisp sizes
-f_month = load_font(20 * S)
-f_week = load_font(16 * S)
-f_num = load_font(14 * S)
-f_meta = load_font(20 * S)
+# Bade aur clear font sizes
+f_month = load_font(23 * S)
+f_week = load_font(18 * S)
+f_num = load_font(18 * S)
+f_meta = load_font(23 * S)
 
-# Top weekdays row (M T W T F S S) aligned with clock width
+# Top weekdays (ek baar)
 for c, wd in enumerate(WEEKDAYS):
     wx = x_start + c * col_step + size / 2
     d.text((wx * S, y_week_top * S), wd, font=f_week, fill="#8e8e93", anchor="mm")
@@ -99,10 +97,11 @@ for idx_m, mo in enumerate(SELECTED_MONTHS):
         cy = y_grid + r * row_step + size / 2
 
         if cell_date < today_date:
-            dot_r = size * 0.22
+            # Past dots bhi thode bade aur clear
+            dot_r = size * 0.24
             d.ellipse(
                 [(cx - dot_r) * S, (cy - dot_r) * S, (cx + dot_r) * S, (cy + dot_r) * S],
-                fill="#48484a",
+                fill="#525257",
             )
         elif cell_date == today_date:
             dot_r = size / 2
@@ -121,7 +120,7 @@ for idx_m, mo in enumerate(SELECTED_MONTHS):
 
     y_cursor += month_heights[idx_m] + month_gap
 
-# Last dot ka exact bottom y, uske neeche clean gap mein "<N> days left"
+# Aakhiri row ke bilkul neeche "<N> days left"
 last_dot_bottom = y_cursor - month_gap
 y_meta = last_dot_bottom + countdown_gap
 
