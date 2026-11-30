@@ -29,18 +29,20 @@ def load_font(px_size):
     return ImageFont.load_default()
 
 
-# Left-right spacing aur horizontal gap wahi rakha hai
+# 1) Width matched to lockscreen clock ("11:06" span on 1179px width)
 cols = 7
-size = 36
-gap = 68
+size = 38
+clock_left = 112
+clock_right = W - 112
+grid_w = clock_right - clock_left          # ~955px matching clock edges
+gap = (grid_w - cols * size) / (cols - 1)
 col_step = size + gap
-grid_w = cols * size + (cols - 1) * gap
-x_start = (W - grid_w) / 2
+x_start = clock_left
 
-# Red-marked lower area tak extend (widgets ~1920px se safe gap ke saath)
-safe_top = 915
-safe_bottom = 1865
-meta_height = 46
+# 2) Vertical safe zone: clock ke neeche aur bottom widgets (~1930px) se upar, with breathing room
+safe_top = 910
+safe_bottom = 1888
+meta_height = 44
 max_content_h = safe_bottom - safe_top - meta_height
 
 total_rows = 0
@@ -52,30 +54,32 @@ for mo in SELECTED_MONTHS:
     total_rows += rows
 
 n_months = max(1, len(SELECTED_MONTHS))
-top_weekday_gap = 32
-title_to_grid = 26
+top_weekday_gap = 34
+title_to_grid = 28
 
-# White circles ke beech vertical spacing zyada aur neeche tak well-spread
+# 3) Up-down (vertical) spacing between rows & months — extra generous for white circles
 base_fixed = top_weekday_gap + n_months * title_to_grid
 rem_h = max(180, max_content_h - base_fixed)
-row_step = min(size + 22, max(size + 12, rem_h / (total_rows + 1.55 * max(0, n_months - 1))))
+row_step = min(size + 30, max(size + 18, rem_h / (total_rows + 1.65 * max(0, n_months - 1))))
 month_gap = row_step * 0.72
 
 month_heights = [title_to_grid + r * row_step for r in month_row_counts]
 total_months_h = sum(month_heights) + month_gap * max(0, n_months - 1)
 full_grid_h = top_weekday_gap + total_months_h
 
-y_week_top = safe_top + max(0, (max_content_h - full_grid_h) // 2)
+# Push slightly lower inside safe band while keeping bottom widgets clear
+y_week_top = safe_top + max(0, int((max_content_h - full_grid_h) * 0.65))
 
 img = Image.new("RGB", (W * S, H * S), "#161616")
 d = ImageDraw.Draw(img)
 
-f_month = load_font(19 * S)
-f_week = load_font(14 * S)
-f_num = load_font(15 * S)
-f_meta = load_font(19 * S)
+# 1) Letters +1pt larger than previous version
+f_month = load_font(20 * S)
+f_week = load_font(15 * S)
+f_num = load_font(16 * S)
+f_meta = load_font(20 * S)
 
-# Weekdays top mein ek baar
+# Top weekdays aligned to clock left/right edges
 for c, wd in enumerate(WEEKDAYS):
     wx = x_start + c * col_step + size / 2
     d.text((wx * S, y_week_top * S), wd, font=f_week, fill="#7a7a80", anchor="mm")
@@ -104,7 +108,6 @@ for idx_m, mo in enumerate(SELECTED_MONTHS):
         cy = y_grid + r * row_step + size / 2
 
         if cell_date < today_date:
-            # Passed dates: size aur spacing pehle jaisa hi
             dot_r = size * 0.20
             d.ellipse(
                 [(cx - dot_r) * S, (cy - dot_r) * S, (cx + dot_r) * S, (cy + dot_r) * S],
@@ -118,7 +121,6 @@ for idx_m, mo in enumerate(SELECTED_MONTHS):
             )
             d.text((cx * S, cy * S), str(day), font=f_num, fill="#ffffff", anchor="mm")
         else:
-            # Future white circles: size same, vertical row_step zyada
             dot_r = size / 2
             d.ellipse(
                 [(cx - dot_r) * S, (cy - dot_r) * S, (cx + dot_r) * S, (cy + dot_r) * S],
@@ -128,13 +130,13 @@ for idx_m, mo in enumerate(SELECTED_MONTHS):
 
     y_cursor += month_heights[idx_m] + month_gap
 
-# Year countdown: red-marked lower band mein, widgets se upar
+# 4) Year countdown placed lower, leaving a clean gap above bottom widgets
 end_of_year = date(TARGET_YEAR, 12, 31)
 days_left = max(0, (end_of_year - today_date).days)
 label_text = f"{days_left} day left" if days_left == 1 else f"{days_left} days left"
 
 last_dot_bottom = y_cursor - month_gap
-y_meta = min(last_dot_bottom + 28, safe_bottom)
+y_meta = min(last_dot_bottom + 34, safe_bottom)
 
 d.text(
     ((W / 2) * S, y_meta * S),
