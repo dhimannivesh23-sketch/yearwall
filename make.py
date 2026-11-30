@@ -29,17 +29,17 @@ def load_font(px_size):
     return ImageFont.load_default()
 
 
-# Clock ("11:15") ke left-right edges ke saath wide alignment + bade circles/dots
+# Clock width ke saath align + 1 size aur up circles & text
 cols = 7
-x_start = 118
-grid_w = W - 2 * x_start          # 943px wide
-size = 42                         # Pehle 28 tha -> ab kaafi readable circle size
+x_start = 114
+grid_w = W - 2 * x_start          # 951px wide
+size = 46                         # 1 size up from 42
 gap = (grid_w - cols * size) / (cols - 1)
 col_step = size + gap
 
-top_weekday_gap = 38
-title_to_grid = 30
-row_step = 54                     # Bade circles ke beech clean vertical gap
+top_weekday_gap = 40
+title_to_grid = 32
+row_step = 58                     # Bade circles ke liye clean vertical gap
 month_gap = 28
 
 month_heights = []
@@ -53,20 +53,20 @@ for mo in SELECTED_MONTHS:
 
 total_months_h += month_gap * max(0, len(SELECTED_MONTHS) - 1)
 countdown_gap = 34
-countdown_h = 36
+countdown_h = 38
 full_block_h = top_weekday_gap + total_months_h + countdown_gap + countdown_h
 
-# Clock (~895) ke neeche aur widgets (~1930) se upar safe space
-y_week_top = max(895, min(1875 - full_block_h, 905))
+# Clock ke neeche aur bottom widgets se upar safe space
+y_week_top = max(895, min(1875 - full_block_h, 902))
 
 img = Image.new("RGB", (W * S, H * S), "#161616")
 d = ImageDraw.Draw(img)
 
-# Bade aur clear font sizes
-f_month = load_font(23 * S)
-f_week = load_font(18 * S)
-f_num = load_font(18 * S)
-f_meta = load_font(23 * S)
+# 1 size up font sizes
+f_month = load_font(25 * S)
+f_week = load_font(20 * S)
+f_num = load_font(20 * S)
+f_meta = load_font(25 * S)
 
 # Top weekdays (ek baar)
 for c, wd in enumerate(WEEKDAYS):
@@ -97,8 +97,7 @@ for idx_m, mo in enumerate(SELECTED_MONTHS):
         cy = y_grid + r * row_step + size / 2
 
         if cell_date < today_date:
-            # Past dots bhi thode bade aur clear
-            dot_r = size * 0.24
+            dot_r = size * 0.26
             d.ellipse(
                 [(cx - dot_r) * S, (cy - dot_r) * S, (cx + dot_r) * S, (cy + dot_r) * S],
                 fill="#525257",
