@@ -7,7 +7,7 @@ from PIL import Image, ImageDraw, ImageFont
 W, H, S = 1179, 2556, 2
 MONTHS = ["JANUARY", "FEBRUARY", "MARCH", "APRIL", "MAY", "JUNE", "JULY",
           "AUGUST", "SEPTEMBER", "OCTOBER", "NOVEMBER", "DECEMBER"]
-WEEKDAYS = ["M", "T", "W", "T", "F", "S", "S"]
+WEEKDAYS = ["S", "M", "T", "W", "T", "F", "S"]
 
 tz = ZoneInfo("Asia/Kolkata")
 now = datetime.now(tz)
@@ -56,6 +56,7 @@ month_heights = []
 total_months_h = 0
 for yr, mo in month_entries:
     start_col, days = calendar.monthrange(yr, mo)
+    start_col = (start_col + 1) % 7   # week Sunday se shuru
     rows = (start_col + days + cols - 1) // cols
     mh = title_to_grid + (rows - 1) * row_step + size
     month_heights.append(mh)
@@ -86,6 +87,7 @@ y_cursor = y_week_top + top_weekday_gap
 
 for idx_m, (yr, mo) in enumerate(month_entries):
     start_col, days = calendar.monthrange(yr, mo)
+    start_col = (start_col + 1) % 7   # week Sunday se shuru
     m_label = MONTHS[mo - 1].capitalize()
 
     d.text(
