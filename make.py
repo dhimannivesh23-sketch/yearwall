@@ -12,7 +12,7 @@ WEEKDAYS = ["M", "T", "W", "T", "F", "S", "S"]
 tz = ZoneInfo("Asia/Kolkata")
 now = datetime.now(tz)
 TARGET_YEAR = now.year
-SELECTED_MONTHS = [1, 11, 12]  # Yahan apne hisaab se months badal sakte ho
+SELECTED_MONTHS = [1, 11, 12]  # Chaaho toh [1, 2, ..., 12] kar sakte ho
 
 
 def load_font(px_size):
@@ -29,13 +29,17 @@ def load_font(px_size):
     return ImageFont.load_default()
 
 
-size, gap, cols = 38, 18, 7
-grid_w = cols * size + (cols - 1) * gap
-x_start = (W - grid_w) / 2
+cols = 7
+side_margin = 92
+grid_w = W - 2 * side_margin
+size = 46
+gap = (grid_w - cols * size) / (cols - 1)
+col_step = size + gap
+row_step = size + 24
 
-row_step = size + gap
+x_start = side_margin
 title_to_grid = 34
-month_gap = 42
+month_gap = 34
 top_weekday_gap = 38
 
 month_heights = []
@@ -49,20 +53,20 @@ for mo in SELECTED_MONTHS:
 total_h -= month_gap
 
 full_block_h = top_weekday_gap + total_h
-y_week_top = max(830, (H - full_block_h) // 2 - 30)
+y_week_top = max(865, min(1835 - full_block_h, (H - full_block_h) // 2))
 
 img = Image.new("RGB", (W * S, H * S), "#161616")
 d = ImageDraw.Draw(img)
 
 f_month = load_font(23 * S)
 f_week = load_font(16 * S)
-f_num = load_font(16 * S)
-f_meta = load_font(18 * S)
+f_num = load_font(17 * S)
+f_meta = load_font(19 * S)
 
 # Weekdays sirf ek baar top mein
 for c, wd in enumerate(WEEKDAYS):
-    wx = x_start + c * row_step + size / 2
-    d.text((wx * S, y_week_top * S), wd, font=f_week, fill="#6e6e73", anchor="mm")
+    wx = x_start + c * col_step + size / 2
+    d.text((wx * S, y_week_top * S), wd, font=f_week, fill="#7a7a80", anchor="mm")
 
 y_cursor = y_week_top + top_weekday_gap
 today_date = now.date()
@@ -84,11 +88,11 @@ for idx_m, mo in enumerate(SELECTED_MONTHS):
         cell_date = date(TARGET_YEAR, mo, day)
         idx = start_col + day - 1
         c, r = idx % cols, idx // cols
-        cx = x_start + c * row_step + size / 2
+        cx = x_start + c * col_step + size / 2
         cy = y_grid + r * row_step + size / 2
 
         if cell_date < today_date:
-            dot_r = size * 0.22
+            dot_r = size * 0.20
             d.ellipse(
                 [(cx - dot_r) * S, (cy - dot_r) * S, (cx + dot_r) * S, (cy + dot_r) * S],
                 fill="#48484a",
@@ -110,15 +114,16 @@ for idx_m, mo in enumerate(SELECTED_MONTHS):
 
     y_cursor += month_heights[idx_m] + month_gap
 
+# Year countdown: current year (31 Dec) ke bache hue din
 end_of_year = date(TARGET_YEAR, 12, 31)
-start_of_year = date(TARGET_YEAR, 1, 1)
-total_days_year = (end_of_year - start_of_year).days + 1
 days_left = max(0, (end_of_year - today_date).days)
-pct_done = int(round(((today_date - start_of_year).days + 1) / total_days_year * 100))
+label_text = f"{days_left} day left" if days_left == 1 else f"{days_left} days left"
 
+# Bottom weather/activity widgets ke upar clean placement
+y_meta = min(y_cursor + 12, 1875)
 d.text(
-    ((W / 2) * S, (y_cursor + 12) * S),
-    f"{days_left}d left · {pct_done}%",
+    ((W / 2) * S, y_meta * S),
+    label_text,
     font=f_meta,
     fill="#e5774f",
     anchor="mt",
