@@ -29,46 +29,37 @@ def load_font(px_size):
     return ImageFont.load_default()
 
 
-# Red box horizontal proportion (centered cleanly inside screen)
+# Halka sa left shift, size aur spacing wahi perfect
 cols = 7
-box_left = 205
-box_right = W - 164              # ~810px proportional width inside red box
+box_left = 175
+box_right = W - 185
 grid_w = box_right - box_left
-size = 42                        # Clean, readable circle size
+size = 42
 gap = (grid_w - cols * size) / (cols - 1)
 col_step = size + gap
 x_start = box_left
 
-# Red box vertical proportion (clock ke neeche se bottom widgets ke upar tak)
-box_top = 920
-box_bottom = 1845
-meta_gap = 26
-meta_h = 34
-max_content_h = (box_bottom - meta_gap - meta_h) - box_top
+top_weekday_gap = 34
+title_to_grid = 28
+row_step = 54
+month_gap = 26
 
-total_rows = 0
-month_row_counts = []
+month_heights = []
+total_months_h = 0
 for mo in SELECTED_MONTHS:
     start_col, days = calendar.monthrange(TARGET_YEAR, mo)
     rows = (start_col + days + cols - 1) // cols
-    month_row_counts.append(rows)
-    total_rows += rows
+    mh = title_to_grid + (rows - 1) * row_step + size
+    month_heights.append(mh)
+    total_months_h += mh
 
-n_months = max(1, len(SELECTED_MONTHS))
-top_weekday_gap = 34
-title_to_grid = 28
+total_months_h += month_gap * max(0, len(SELECTED_MONTHS) - 1)
+countdown_gap = 28
+countdown_h = 34
+full_block_h = top_weekday_gap + total_months_h + countdown_gap + countdown_h
 
-base_fixed = top_weekday_gap + n_months * title_to_grid
-rem_h = max(180, max_content_h - base_fixed)
-row_step = min(size + 14, max(size + 8, rem_h / (total_rows + 1.45 * max(0, n_months - 1))))
-month_gap = row_step * 0.65
-
-month_heights = [title_to_grid + r * row_step for r in month_row_counts]
-total_months_h = sum(month_heights) + month_gap * max(0, n_months - 1)
-full_grid_h = top_weekday_gap + total_months_h
-
-# Center vertically inside the red box proportion
-y_week_top = box_top + max(0, (max_content_h - full_grid_h) // 2)
+# Clock (~895) ke neeche aur widgets (~1925) se upar safe space
+y_week_top = max(895, min(1870 - full_block_h, 905))
 
 img = Image.new("RGB", (W * S, H * S), "#161616")
 d = ImageDraw.Draw(img)
@@ -129,9 +120,9 @@ for idx_m, mo in enumerate(SELECTED_MONTHS):
 
     y_cursor += month_heights[idx_m] + month_gap
 
-# Year countdown placed cleanly below the last row and well above bottom widgets
+# Aakhiri row ke bilkul neeche "<N> days left" (dots ke peeche nahi)
 last_dot_bottom = y_cursor - month_gap
-y_meta = min(last_dot_bottom + meta_gap, box_bottom - 6)
+y_meta = min(last_dot_bottom + countdown_gap, 1875)
 
 end_of_year = date(TARGET_YEAR, 12, 31)
 days_left = max(0, (end_of_year - today_date).days)
