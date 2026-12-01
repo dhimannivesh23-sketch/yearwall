@@ -1,0 +1,25 @@
+name: daily-wallpaper
+on:
+  schedule:
+    - cron: "31 18 * * *"
+  workflow_dispatch:
+  push:
+    paths:
+      - "events.txt"
+      - "calendar.txt"
+      - "make.py"
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y fonts-inter fonts-dejavu-core && pip install pillow
+      - run: python make.py
+      - run: |
+          git config user.name "bot"
+          git config user.email "bot@users.noreply.github.com"
+          git add wallpaper.png
+          git commit -m "update wallpaper" || echo "no change"
+          git push
