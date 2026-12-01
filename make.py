@@ -24,7 +24,10 @@ def parse_date(text):
     try:
         if len(p[0]) == 4:
             return date(int(p[0]), int(p[1]), int(p[2]))
-        return date(int(p[2]), int(p[1]), int(p[0]))
+        yr = int(p[2])
+        if yr < 100:
+            yr += 2000
+        return date(yr, int(p[1]), int(p[0]))
     except ValueError:
         return None
 
@@ -48,7 +51,9 @@ def load_marks(path):
     return marks
 
 
-MARKS = load_marks(os.path.join(os.path.dirname(os.path.abspath(__file__)), "events.txt"))
+_here = os.path.dirname(os.path.abspath(__file__))
+MARKS = load_marks(os.path.join(_here, "calendar.txt"))          # Apple Calendar se (Shortcut)
+MARKS.update(load_marks(os.path.join(_here, "events.txt")))      # haath se likhi lines, ye jeetti hain
 
 tz = ZoneInfo("Asia/Kolkata")
 now = datetime.now(tz)
