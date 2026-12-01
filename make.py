@@ -32,6 +32,17 @@ def parse_date(text):
         return None
 
 
+# Apple Calendar ke naam -> rang (Shortcut sirf calendar ka naam likhta hai)
+CAL_MAP = {
+    "payment": "red",
+    "races": "gold",
+    "birthdays": "pink",
+    "holidays in india": "holiday",
+    "dhimannivesh10@gmail.com": "blue",
+    "events": "blue",
+}
+
+
 def load_marks(path):
     """events.txt: har line `05-01-2027 blue`. Galat line chhod di jati hai, crash nahi hota."""
     marks = {}
@@ -46,7 +57,13 @@ def load_marks(path):
             dt = parse_date(parts[0])
             if dt is None:
                 continue
-            kind = parts[1].lower() if len(parts) > 1 and parts[1].lower() in COLORS else "gold"
+            rest = " ".join(parts[1:]).lower()
+            if not rest:
+                kind = "gold"
+            elif rest in COLORS:
+                kind = rest
+            else:
+                kind = CAL_MAP.get(rest, "blue")
             marks[dt] = kind
     return marks
 
@@ -169,12 +186,6 @@ for idx_m, (yr, mo) in enumerate(month_entries):
             kind = MARKS[cell_date]
             col = COLORS[kind]
             dot_r = size / 2
-            if kind != "holiday":                  # event: dot + patli ring
-                ring = dot_r + 7
-                d.ellipse(
-                    [(cx - ring) * S, (cy - ring) * S, (cx + ring) * S, (cy + ring) * S],
-                    outline=col, width=2 * S,
-                )
             d.ellipse(
                 [(cx - dot_r) * S, (cy - dot_r) * S, (cx + dot_r) * S, (cy + dot_r) * S],
                 fill=col,
