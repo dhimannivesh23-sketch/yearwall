@@ -11,7 +11,7 @@ MONTHS = ["JANUARY", "FEBRUARY", "MARCH", "APRIL", "MAY", "JUNE", "JULY",
 WEEKDAYS = ["S", "M", "T", "W", "T", "F", "S"]
 
 COLORS = {
-    "gold": "#f2b705", "blue": "#4ea8ff", "green": "#3fb87f", "pink": "#ff6fae",
+    "gold": "#f2b705","yellow": "#f2b705","blue": "#4ea8ff", "green": "#3fb87f", "pink": "#ff6fae",
     "red": "#e5484d", "teal": "#2dd4bf", "purple": "#a78bfa", "holiday": "#a78bfa",
 }
 
