@@ -11,7 +11,7 @@ MONTHS = ["JANUARY", "FEBRUARY", "MARCH", "APRIL", "MAY", "JUNE", "JULY",
 WEEKDAYS = ["S", "M", "T", "W", "T", "F", "S"]
 
 COLORS = {
-    "gold": "#f2b705", "blue": "#4ea8ff", "green": "#3fb87f", "pink": "#ff6fae",
+    "gold": "#f2b705", "yellow": "#f2b705", "blue": "#4ea8ff", "green": "#3fb87f", "pink": "#ff6fae",
     "red": "#e5484d", "teal": "#2dd4bf", "purple": "#a78bfa", "holiday": "#a78bfa",
 }
 
@@ -58,10 +58,11 @@ def load_marks(path):
             if dt is None:
                 continue
             rest = " ".join(parts[1:]).lower()
+            first = parts[1].lower() if len(parts) > 1 else ""
             if not rest:
                 kind = "gold"
-            elif rest in COLORS:
-                kind = rest
+            elif first in COLORS:          # `rang` ya `rang Title...`
+                kind = first
             else:
                 kind = CAL_MAP.get(rest, "blue")
             marks[dt] = kind
@@ -81,7 +82,7 @@ def load_titled(path):
                 continue
             dt = parse_date(parts[0])
             kind = parts[1].lower()
-            if dt is None or kind not in COLORS or kind == "holiday":
+            if dt is None or kind not in COLORS or kind in ("holiday", "green"):   # green = Holidays in India
                 continue
             out.append((dt, kind, parts[2].strip()))
     out.sort(key=lambda x: x[0])
