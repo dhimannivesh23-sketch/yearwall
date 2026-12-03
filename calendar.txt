@@ -1,64 +1,63 @@
-03-12-2026 blue
-06-12-2026 blue
-18-12-2026 pink
-19-12-2026 red
-23-12-2026 green
-25-12-2026 green
-27-12-2026 yellow
-01-01-2027 green
-15-01-2027 green
-15-01-2027 green
-19-01-2027 red
-26-01-2027 green
-11-02-2027 green
-19-02-2027 green
-19-02-2027 red
-20-02-2027 green
-02-03-2027 green
-06-03-2027 green
-08-03-2027 pink
-09-03-2027 green
-19-03-2027 pink
-19-03-2027 red
-22-03-2027 green
-24-03-2027 pink
-26-03-2027 green
-28-03-2027 green
-07-04-2027 green
-14-04-2027 green
-14-04-2027 green
-15-04-2027 green
-15-04-2027 green
-18-04-2027 green
-19-04-2027 red
-09-05-2027 green
-16-05-2027 green
-19-05-2027 red
-20-05-2027 green
-15-06-2027 green
-19-06-2027 red
-05-07-2027 green
-12-07-2027 pink
-19-07-2027 red
-14-08-2027 green
-15-08-2027 green
-15-08-2027 green
-17-08-2027 green
-19-08-2027 red
-22-08-2027 pink
-25-08-2027 green
-01-09-2027 pink
-04-09-2027 green
-12-09-2027 green
-19-09-2027 red
-02-10-2027 green
-09-10-2027 green
-15-10-2027 green
-18-10-2027 green
-19-10-2027 red
-28-10-2027 green
-29-10-2027 green
-04-11-2027 green
-14-11-2027 green
-19-11-2027 red
-24-11-2027 green
+06-12-2026 blue RRB Clerk
+18-12-2026 pink Akshita’s Birthday 
+19-12-2026 red Apple music payment
+23-12-2026 green Hazarat Ali’s Birthday
+25-12-2026 green Christmas Day
+27-12-2026 yellow Marathon
+01-01-2027 green New Year’s Day
+15-01-2027 green Makar Sankranti
+15-01-2027 green Pongal
+19-01-2027 red Apple music payment
+26-01-2027 green Republic Day
+11-02-2027 green Vasant Panchami
+19-02-2027 green Chatrapati Shivaji Jayanti
+19-02-2027 red Apple music payment
+20-02-2027 green Guru Ravidas Jayanti
+02-03-2027 green Dayananda Saraswati Jayanti
+06-03-2027 green Maha Shivaratri
+08-03-2027 pink Nandini’s Birthday 
+09-03-2027 green Eid ul-Fitr
+19-03-2027 pink Tanisha’s Birthday
+19-03-2027 red Apple music payment
+22-03-2027 green Holi
+24-03-2027 pink Aakriti’s Birthday 
+26-03-2027 green Good Friday
+28-03-2027 green Easter
+07-04-2027 green Ugadi / Chaitra Sukladi / Gudi Padava / Cheti Chand
+14-04-2027 green Ambedkar Jayanti
+14-04-2027 green Vishu / Vaisakhi / Meshadi
+15-04-2027 green Ram Navami
+15-04-2027 green Vaisakhadi / Bahag Bihu
+18-04-2027 green Mahavir Jayanti
+19-04-2027 red Apple music payment
+09-05-2027 green Rabindranath Tagore’s Birthday
+16-05-2027 green Eid ul-Zuha (Bakrid)
+19-05-2027 red Apple music payment
+20-05-2027 green Buddha Purnima
+15-06-2027 green Muharram
+19-06-2027 red Apple music payment
+05-07-2027 green Ratha Yatra
+12-07-2027 pink Khadu’s Birthday
+19-07-2027 red Apple music payment
+14-08-2027 green Birthday of Prophet Mohammad / Eid-E-Milad
+15-08-2027 green Independence Day
+15-08-2027 green Parsi New Year
+17-08-2027 green Raksha Bandhan
+19-08-2027 red Apple music payment
+22-08-2027 pink Chib’s Birthday
+25-08-2027 green Janmashtami
+01-09-2027 pink Abhinav’s Birthday
+04-09-2027 green Ganesh Chaturthi
+12-09-2027 green Onam
+19-09-2027 red Apple music payment
+02-10-2027 green Mahatma Gandhi’s Birthday
+09-10-2027 green Dussehra
+15-10-2027 green Maharishi Valmiki’s Birthday
+18-10-2027 green Karva Chauth
+19-10-2027 red Apple music payment
+28-10-2027 green Diwali (Deepawali)
+29-10-2027 green Diwali (Deepawali)
+04-11-2027 green Chhath Puja
+14-11-2027 green Guru Nanak Gurpurab
+19-11-2027 red Apple music payment
+24-11-2027 green Guru Tegh Bahadur’s Martyrdom Day
