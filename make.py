@@ -97,27 +97,52 @@ def load_titled(path):
     return out
 
 
-def fetch_goodreads():
-    """Goodreads profile se 'currently reading' book + percent. Fail ho to None."""
+UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+      "(KHTML, like Gecko) Chrome/124.0 Safari/537.36")
+
+
+def _get(url):
     try:
         req = urllib.request.Request(
-            GOODREADS_URL,
-            headers={"User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) "
-                                   "AppleWebKit/605.1.15 Mobile/15E148 Safari/604.1",
-                     "Accept-Language": "en-US,en;q=0.9"},
-        )
+            url, headers={"User-Agent": UA, "Accept-Language": "en-US,en;q=0.9",
+                          "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"})
         with urllib.request.urlopen(req, timeout=20) as r:
-            page = r.read().decode("utf-8", "ignore")
-    except Exception:
+            return r.read().decode("utf-8", "ignore")
+    except Exception as e:
+        print("Goodreads: fetch fail", url, e)
         return None
 
-    # Title: og:description = "... is currently reading <Title> by <Author>"
+
+def _find_pct(text):
+    """Text mein se percent nikalo (kai formats). None agar na mile."""
+    pats = [
+        r"user_status/show/\d+[^>]*>\s*\(?\s*(\d{1,3})\s*%",
+        r"progress[^%]{0,600}?\(\s*(\d{1,3})\s*%\s*\)",
+        r"\bis\s+(\d{1,3})\s*%\s+(?:done|through|finished)",
+        r">\s*\(\s*(\d{1,3})\s*%\s*\)\s*<",
+        r"(\d{1,3})\s*%\s*(?:done|complete|read)",
+    ]
+    for p in pats:
+        m = re.search(p, text, re.I | re.S)
+        if m and 0 <= int(m.group(1)) <= 100:
+            return int(m.group(1))
+    m = re.search(r"page\s+(\d+)\s+of\s+(\d+)", text, re.I)
+    if m and int(m.group(2)) > 0:
+        return min(100, round(int(m.group(1)) * 100 / int(m.group(2))))
+    return None
+
+
+def fetch_goodreads():
+    """Goodreads se (title, pct ya None). Title na mile to None."""
+    page = _get(GOODREADS_URL)
+    if not page:
+        return None
+
     title = None
     m = re.search(r"currently reading (.+?) by [^\"<>]+", page)
     if m:
         title = _html.unescape(m.group(1)).strip()
 
-    # Percent: og:description head mein bhi hota hai, isliye <body> ke baad hi dhundho
     b = page.lower().find("<body")
     body = page[b:] if b != -1 else page
     if not title:
@@ -127,26 +152,32 @@ def fetch_goodreads():
     if not title:
         return None
 
-    pct = None
-    pats = [
-        r"user_status/show/\d+[^>]*>\s*\(?\s*(\d{1,3})\s*%",   # (58%) wala link
-        r"progress[^%]{0,600}?\(\s*(\d{1,3})\s*%\s*\)",         # progress: ... (58%)
-        r">\s*\(\s*(\d{1,3})\s*%\s*\)\s*<",                  # kisi bhi tag mein (58%)
-        r"(\d{1,3})\s*%\s*(?:done|complete|read)",
-    ]
-    for p in pats:
-        m = re.search(p, body, re.I | re.S)
+    # 1) profile page ke body se
+    pct = _find_pct(body)
+
+    # 2) profile par diya hua user_status (progress update) page
+    if pct is None:
+        m = re.search(r'(https?://www\.goodreads\.com)?(/user_status/show/\d+)', body)
         if m:
-            pct = int(m.group(1))
-            break
+            sp = _get("https://www.goodreads.com" + m.group(2))
+            if sp:
+                pct = _find_pct(sp)
+
+    # 3) updates RSS: "<name> is 58% done with <Title>"
     if pct is None:
-        m = re.search(r"page\s+(\d+)\s+of\s+(\d+)", body, re.I)
-        if m and int(m.group(2)) > 0:
-            pct = round(int(m.group(1)) * 100 / int(m.group(2)))
+        rss = _get(f"https://www.goodreads.com/user/updates_rss/{GOODREADS_USER_ID}")
+        if rss:
+            txt = _html.unescape(rss)
+            for m in re.finditer(r"is\s+(\d{1,3})\s*%\s+done\s+with\s+(?:<a[^>]*>)?\s*([^<\n]+)", txt, re.I):
+                if title.lower()[:12] in m.group(2).lower():
+                    pct = int(m.group(1))
+                    break
+
     if pct is None:
-        print("Goodreads: percent nahi mila, 0 maan raha hoon")
-        pct = 0
-    return title, max(0, min(100, pct))
+        print("Goodreads: percent nahi mila. Page snippet:")
+        i = body.lower().find("progress")
+        print(body[max(0, i - 200): i + 600] if i != -1 else body[:800])
+    return title, (None if pct is None else max(0, min(100, pct)))
 
 
 def load_book(here):
@@ -161,21 +192,27 @@ def load_book(here):
             p = p.strip().rstrip("%")
             if t.strip() and p.isdigit():
                 return t.strip(), max(0, min(100, int(p)))
-    res = fetch_goodreads()
-    if res:
-        try:
-            with open(cache, "w", encoding="utf-8") as fh:
-                json.dump({"title": res[0], "pct": res[1]}, fh)
-        except OSError:
-            pass
-        return res
+    cached = {}
     if os.path.exists(cache):
         try:
             with open(cache, encoding="utf-8") as fh:
-                c = json.load(fh)
-            return c["title"], int(c["pct"])
+                cached = json.load(fh)
         except Exception:
-            pass
+            cached = {}
+    res = fetch_goodreads()
+    if res:
+        title, pct = res
+        if pct is None:  # percent na mila: same book ka purana percent use karo
+            pct = int(cached.get("pct", 0)) if cached.get("title") == title else 0
+        else:
+            try:
+                with open(cache, "w", encoding="utf-8") as fh:
+                    json.dump({"title": title, "pct": pct}, fh)
+            except OSError:
+                pass
+        return title, pct
+    if cached.get("title"):
+        return cached["title"], int(cached.get("pct", 0))
     return None
 
 
@@ -327,7 +364,8 @@ d.text(
     anchor="mt",
 )
 
-# ---- Next events (widgets ke neeche, flashlight/camera ke beech ki khali jagah) ----
+# ---- Next events: flashlight/camera ke beech, un dono ke vertical centre (y~2320) par ----
+EVENTS_CENTER_Y = 2320
 NEXT_COUNT = 3
 nxt = [e for e in load_titled(os.path.join(_here, "calendar.txt")) if e[0] >= today_date]
 seen, upcoming = set(), []
@@ -359,26 +397,28 @@ if upcoming:
     rows_ = [(ds, dw_max, t, k) for ds, dw, t, k in rows_]
     block_w = max(28 * S + dw + 14 * S + d.textlength(t, font=f_next) for ds, dw, t, k in rows_)
     x0 = (W * S - block_w) / 2
-    y0 = 2218 * S
+    row_step = 40 * S
+    # block ka beech EVENTS_CENTER_Y par aaye
+    y0 = EVENTS_CENTER_Y * S - (len(rows_) - 1) * row_step / 2
     for i, (ds, dw, t, kind_) in enumerate(rows_):
-        yy = y0 + i * 40 * S
+        yy = y0 + i * row_step
         r = 6 * S
         d.ellipse([x0, yy - r, x0 + 2 * r, yy + r], fill=COLORS[kind_])
         d.text((x0 + 28 * S, yy), ds, font=f_next_b, fill="#8e8e93", anchor="lm")
         d.text((x0 + 28 * S + dw + 14 * S, yy), t, font=f_next, fill="#f2f2f7", anchor="lm")
 
-# ---- Goodreads: currently reading bar (events ke neeche, laal marked jagah) ----
+# ---- Goodreads: currently reading bar (location bilkul wahi, perfect hai) ----
 book = load_book(_here)
 if book:
     b_title, b_pct = book
     f_book = load_font(23 * S, "Medium")
     f_pct = load_font(23 * S, "Medium")
 
-    bar_w = 480                    # flashlight (~311) aur camera (~867) ke beech fit
+    bar_w = 480
     bar_h = 12
     bx0 = (W - bar_w) / 2
-    y_label = 2430                 # naam + % wali line
-    y_bar = y_label + 26           # bar ki top
+    y_label = 2430
+    y_bar = y_label + 26
 
     pct_txt = f"{b_pct}%"
     pct_w = d.textlength(pct_txt, font=f_pct) / S
@@ -392,12 +432,10 @@ if book:
     d.text((bx0 * S, y_label * S), t, font=f_book, fill="#f2f2f7", anchor="lm")
     d.text(((bx0 + bar_w) * S, y_label * S), pct_txt, font=f_pct, fill="#e5774f", anchor="rm")
 
-    # track
     d.rounded_rectangle(
         [bx0 * S, y_bar * S, (bx0 + bar_w) * S, (y_bar + bar_h) * S],
         radius=bar_h / 2 * S, fill="#3a3a3c",
     )
-    # fill
     fill_w = bar_w * b_pct / 100
     if fill_w > 0:
         d.rounded_rectangle(
