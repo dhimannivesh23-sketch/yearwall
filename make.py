@@ -117,24 +117,34 @@ def fetch_goodreads():
     if m:
         title = _html.unescape(m.group(1)).strip()
 
-    idx = page.find("is currently reading")
-    seg = page[idx: idx + 6000] if idx != -1 else page
+    # Percent: og:description head mein bhi hota hai, isliye <body> ke baad hi dhundho
+    b = page.lower().find("<body")
+    body = page[b:] if b != -1 else page
     if not title:
-        m = re.search(r'/book/show/\d+[^"]*"[^>]*>\s*([^<]{2,})<', seg)
+        m = re.search(r'/book/show/\d+[^"]*"[^>]*>\s*([^<]{2,})<', body)
         if m:
             title = _html.unescape(m.group(1)).strip()
     if not title:
         return None
 
     pct = None
-    m = re.search(r"\(\s*(\d{1,3})\s*%\s*\)", seg)
-    if m:
-        pct = int(m.group(1))
-    else:
-        m = re.search(r"page\s+(\d+)\s+of\s+(\d+)", seg, re.I)
+    pats = [
+        r"user_status/show/\d+[^>]*>\s*\(?\s*(\d{1,3})\s*%",   # (58%) wala link
+        r"progress[^%]{0,600}?\(\s*(\d{1,3})\s*%\s*\)",         # progress: ... (58%)
+        r">\s*\(\s*(\d{1,3})\s*%\s*\)\s*<",                  # kisi bhi tag mein (58%)
+        r"(\d{1,3})\s*%\s*(?:done|complete|read)",
+    ]
+    for p in pats:
+        m = re.search(p, body, re.I | re.S)
+        if m:
+            pct = int(m.group(1))
+            break
+    if pct is None:
+        m = re.search(r"page\s+(\d+)\s+of\s+(\d+)", body, re.I)
         if m and int(m.group(2)) > 0:
             pct = round(int(m.group(1)) * 100 / int(m.group(2)))
     if pct is None:
+        print("Goodreads: percent nahi mila, 0 maan raha hoon")
         pct = 0
     return title, max(0, min(100, pct))
 
