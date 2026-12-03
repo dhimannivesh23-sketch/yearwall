@@ -1,7 +1,9 @@
 import os
 import re
-import math
+import json
+import html as _html
 import calendar
+import urllib.request
 from datetime import datetime, date
 from zoneinfo import ZoneInfo
 from PIL import Image, ImageDraw, ImageFont
@@ -16,6 +18,10 @@ COLORS = {
     "gold": "#f2b705", "yellow": "#f2b705", "blue": "#4ea8ff", "green": "#3fb87f", "pink": "#ff6fae",
     "red": "#e5484d", "teal": "#2dd4bf", "purple": "#a78bfa", "holiday": "#a78bfa",
 }
+
+# ---- Goodreads ----
+GOODREADS_USER_ID = "192118527"
+GOODREADS_URL = f"https://www.goodreads.com/user/show/{GOODREADS_USER_ID}"
 
 
 def parse_date(text):
@@ -46,8 +52,7 @@ CAL_MAP = {
 
 
 def load_marks(path):
-    """events.txt: har line `05-01-2027 blue`. Galat line chhod di jati hai, crash nahi hota.
-    Return: {date: [kind, kind, ...]} -> ek din ke saare (unique) rang, file ke order mein."""
+    """events.txt: har line `05-01-2027 blue`. Galat line chhod di jati hai, crash nahi hota."""
     marks = {}
     if not os.path.exists(path):
         return marks
@@ -68,9 +73,7 @@ def load_marks(path):
                 kind = first
             else:
                 kind = CAL_MAP.get(rest, "blue")
-            lst = marks.setdefault(dt, [])
-            if kind not in lst:
-                lst.append(kind)
+            marks[dt] = kind
     return marks
 
 
@@ -94,14 +97,81 @@ def load_titled(path):
     return out
 
 
+def fetch_goodreads():
+    """Goodreads profile se 'currently reading' book + percent. Fail ho to None."""
+    try:
+        req = urllib.request.Request(
+            GOODREADS_URL,
+            headers={"User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) "
+                                   "AppleWebKit/605.1.15 Mobile/15E148 Safari/604.1",
+                     "Accept-Language": "en-US,en;q=0.9"},
+        )
+        with urllib.request.urlopen(req, timeout=20) as r:
+            page = r.read().decode("utf-8", "ignore")
+    except Exception:
+        return None
+
+    # Title: og:description = "... is currently reading <Title> by <Author>"
+    title = None
+    m = re.search(r"currently reading (.+?) by [^\"<>]+", page)
+    if m:
+        title = _html.unescape(m.group(1)).strip()
+
+    idx = page.find("is currently reading")
+    seg = page[idx: idx + 6000] if idx != -1 else page
+    if not title:
+        m = re.search(r'/book/show/\d+[^"]*"[^>]*>\s*([^<]{2,})<', seg)
+        if m:
+            title = _html.unescape(m.group(1)).strip()
+    if not title:
+        return None
+
+    pct = None
+    m = re.search(r"\(\s*(\d{1,3})\s*%\s*\)", seg)
+    if m:
+        pct = int(m.group(1))
+    else:
+        m = re.search(r"page\s+(\d+)\s+of\s+(\d+)", seg, re.I)
+        if m and int(m.group(2)) > 0:
+            pct = round(int(m.group(1)) * 100 / int(m.group(2)))
+    if pct is None:
+        pct = 0
+    return title, max(0, min(100, pct))
+
+
+def load_book(here):
+    """Priority: goodreads.txt (haath se: `Title | 58`) > live Goodreads > purana cache."""
+    manual = os.path.join(here, "goodreads.txt")
+    cache = os.path.join(here, "goodreads_cache.json")
+    if os.path.exists(manual):
+        with open(manual, encoding="utf-8") as fh:
+            line = fh.readline().split("#", 1)[0].strip()
+        if "|" in line:
+            t, p = line.rsplit("|", 1)
+            p = p.strip().rstrip("%")
+            if t.strip() and p.isdigit():
+                return t.strip(), max(0, min(100, int(p)))
+    res = fetch_goodreads()
+    if res:
+        try:
+            with open(cache, "w", encoding="utf-8") as fh:
+                json.dump({"title": res[0], "pct": res[1]}, fh)
+        except OSError:
+            pass
+        return res
+    if os.path.exists(cache):
+        try:
+            with open(cache, encoding="utf-8") as fh:
+                c = json.load(fh)
+            return c["title"], int(c["pct"])
+        except Exception:
+            pass
+    return None
+
+
 _here = os.path.dirname(os.path.abspath(__file__))
 MARKS = load_marks(os.path.join(_here, "calendar.txt"))  # Apple Calendar se (Shortcut)
-# events.txt ke rang bhi saath mein jud jate hain (override nahi hote)
-for _dt, _kinds in load_marks(os.path.join(_here, "events.txt")).items():
-    _lst = MARKS.setdefault(_dt, [])
-    for _k in _kinds:
-        if _k not in _lst:
-            _lst.append(_k)
+MARKS.update(load_marks(os.path.join(_here, "events.txt")))  # haath se likhi lines, ye jeetti hain
 
 tz = ZoneInfo("Asia/Kolkata")
 now = datetime.now(tz)
@@ -128,31 +198,6 @@ def load_font(px_size, weight="Medium"):
         if os.path.exists(path):
             return ImageFont.truetype(path, int(round(px_size)))
     return ImageFont.load_default()
-
-
-def draw_marked(d, cx, cy, r, kinds, sep="#161616"):
-    """1 event: poora dot. 2 events: left/right split. 3+ events: barabar pie slices."""
-    box = [(cx - r) * S, (cy - r) * S, (cx + r) * S, (cy + r) * S]
-    n = len(kinds)
-    if n == 1:
-        d.ellipse(box, fill=COLORS[kinds[0]])
-        return
-    if n == 2:
-        d.pieslice(box, 90, 270, fill=COLORS[kinds[0]])   # left
-        d.pieslice(box, -90, 90, fill=COLORS[kinds[1]])   # right
-        bounds = [90, 270]
-    else:
-        step = 360 / n
-        bounds = []
-        for i, k in enumerate(kinds):
-            a0 = -90 + i * step  # upar (12 baje) se shuru, clockwise
-            d.pieslice(box, a0, a0 + step, fill=COLORS[k])
-            bounds.append(a0)
-    # patli separator lines (nahi chahiye to ye loop hata do)
-    for a in bounds:
-        x = cx + r * math.cos(math.radians(a))
-        y = cy + r * math.sin(math.radians(a))
-        d.line([cx * S, cy * S, x * S, y * S], fill=sep, width=int(1.5 * S))
 
 
 # Thoda horizontally chipka hua / compact width (sketch ke box jaisa)
@@ -239,7 +284,13 @@ for idx_m, (yr, mo) in enumerate(month_entries):
             )
             d.text((cx * S, cy * S), str(day), font=f_num, fill="#ffffff", anchor="mm")
         elif cell_date in MARKS:
-            draw_marked(d, cx, cy, size / 2, MARKS[cell_date])
+            kind = MARKS[cell_date]
+            col = COLORS[kind]
+            dot_r = size / 2
+            d.ellipse(
+                [(cx - dot_r) * S, (cy - dot_r) * S, (cx + dot_r) * S, (cy + dot_r) * S],
+                fill=col,
+            )
             d.text((cx * S, cy * S), str(day), font=f_num, fill="#161616", anchor="mm")
         else:
             dot_r = size / 2
@@ -281,6 +332,7 @@ if upcoming:
     f_next = load_font(24 * S, "Regular")
     f_next_b = load_font(24 * S, "Medium")
     max_w = 500 * S  # centre ki khali patti (buttons ke beech)
+
     rows_ = []
     for dt_, kind_, title_ in upcoming:
         ds = f"{dt_.day:02d} {MONTHS[dt_.month - 1][:3].capitalize()}"
@@ -297,12 +349,50 @@ if upcoming:
     rows_ = [(ds, dw_max, t, k) for ds, dw, t, k in rows_]
     block_w = max(28 * S + dw + 14 * S + d.textlength(t, font=f_next) for ds, dw, t, k in rows_)
     x0 = (W * S - block_w) / 2
-    y0 = (2321 - (len(rows_) - 1) * 20) * S
+    y0 = 2218 * S
     for i, (ds, dw, t, kind_) in enumerate(rows_):
         yy = y0 + i * 40 * S
         r = 6 * S
         d.ellipse([x0, yy - r, x0 + 2 * r, yy + r], fill=COLORS[kind_])
         d.text((x0 + 28 * S, yy), ds, font=f_next_b, fill="#8e8e93", anchor="lm")
         d.text((x0 + 28 * S + dw + 14 * S, yy), t, font=f_next, fill="#f2f2f7", anchor="lm")
+
+# ---- Goodreads: currently reading bar (events ke neeche, laal marked jagah) ----
+book = load_book(_here)
+if book:
+    b_title, b_pct = book
+    f_book = load_font(23 * S, "Medium")
+    f_pct = load_font(23 * S, "Medium")
+
+    bar_w = 480                    # flashlight (~311) aur camera (~867) ke beech fit
+    bar_h = 12
+    bx0 = (W - bar_w) / 2
+    y_label = 2430                 # naam + % wali line
+    y_bar = y_label + 26           # bar ki top
+
+    pct_txt = f"{b_pct}%"
+    pct_w = d.textlength(pct_txt, font=f_pct) / S
+    avail_w = (bar_w - pct_w - 20) * S
+    t = b_title
+    while t and d.textlength(t, font=f_book) > avail_w:
+        t = t[:-1]
+    if t != b_title:
+        t = t.rstrip() + "\u2026"
+
+    d.text((bx0 * S, y_label * S), t, font=f_book, fill="#f2f2f7", anchor="lm")
+    d.text(((bx0 + bar_w) * S, y_label * S), pct_txt, font=f_pct, fill="#e5774f", anchor="rm")
+
+    # track
+    d.rounded_rectangle(
+        [bx0 * S, y_bar * S, (bx0 + bar_w) * S, (y_bar + bar_h) * S],
+        radius=bar_h / 2 * S, fill="#3a3a3c",
+    )
+    # fill
+    fill_w = bar_w * b_pct / 100
+    if fill_w > 0:
+        d.rounded_rectangle(
+            [bx0 * S, y_bar * S, (bx0 + max(fill_w, bar_h)) * S, (y_bar + bar_h) * S],
+            radius=bar_h / 2 * S, fill="#e5774f",
+        )
 
 img.resize((W, H), Image.LANCZOS).save("wallpaper.png")
