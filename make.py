@@ -256,7 +256,7 @@ if upcoming:
     max_w = 500 * S                       # centre ki khali patti (buttons ke beech)
     rows_ = []
     for dt_, kind_, title_ in upcoming:
-        ds = f"{dt_.day} {MONTHS[dt_.month - 1][:3].capitalize()}"
+        ds = f"{dt_.day:02d} {MONTHS[dt_.month - 1][:3].capitalize()}"
         dw = d.textlength(ds, font=f_next_b)
         avail = max_w - dw - 40 * S
         t = title_
@@ -265,6 +265,8 @@ if upcoming:
         if t != title_:
             t = t.rstrip() + "\u2026"
         rows_.append((ds, dw, t, kind_))
+    dw_max = max(r[1] for r in rows_)        # date column ek jaisi chaudi, taaki titles seedhe rahein
+    rows_ = [(ds, dw_max, t, k) for ds, dw, t, k in rows_]
     block_w = max(28 * S + dw + 14 * S + d.textlength(t, font=f_next) for ds, dw, t, k in rows_)
     x0 = (W * S - block_w) / 2
     y0 = 2218 * S
