@@ -297,7 +297,7 @@ if upcoming:
     rows_ = [(ds, dw_max, t, k) for ds, dw, t, k in rows_]
     block_w = max(28 * S + dw + 14 * S + d.textlength(t, font=f_next) for ds, dw, t, k in rows_)
     x0 = (W * S - block_w) / 2
-    y0 = 2218 * S
+    y0 = (2321 - (len(rows_) - 1) * 20) * S
     for i, (ds, dw, t, kind_) in enumerate(rows_):
         yy = y0 + i * 40 * S
         r = 6 * S
