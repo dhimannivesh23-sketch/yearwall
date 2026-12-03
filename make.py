@@ -1,11 +1,13 @@
 import os
 import re
+import math
 import calendar
 from datetime import datetime, date
 from zoneinfo import ZoneInfo
 from PIL import Image, ImageDraw, ImageFont
 
 W, H, S = 1179, 2556, 2
+
 MONTHS = ["JANUARY", "FEBRUARY", "MARCH", "APRIL", "MAY", "JUNE", "JULY",
           "AUGUST", "SEPTEMBER", "OCTOBER", "NOVEMBER", "DECEMBER"]
 WEEKDAYS = ["S", "M", "T", "W", "T", "F", "S"]
@@ -44,7 +46,8 @@ CAL_MAP = {
 
 
 def load_marks(path):
-    """events.txt: har line `05-01-2027 blue`. Galat line chhod di jati hai, crash nahi hota."""
+    """events.txt: har line `05-01-2027 blue`. Galat line chhod di jati hai, crash nahi hota.
+    Return: {date: [kind, kind, ...]} -> ek din ke saare (unique) rang, file ke order mein."""
     marks = {}
     if not os.path.exists(path):
         return marks
@@ -61,11 +64,13 @@ def load_marks(path):
             first = parts[1].lower() if len(parts) > 1 else ""
             if not rest:
                 kind = "gold"
-            elif first in COLORS:          # `rang` ya `rang Title...`
+            elif first in COLORS:  # `rang` ya `rang Title...`
                 kind = first
             else:
                 kind = CAL_MAP.get(rest, "blue")
-            marks[dt] = kind
+            lst = marks.setdefault(dt, [])
+            if kind not in lst:
+                lst.append(kind)
     return marks
 
 
@@ -90,8 +95,13 @@ def load_titled(path):
 
 
 _here = os.path.dirname(os.path.abspath(__file__))
-MARKS = load_marks(os.path.join(_here, "calendar.txt"))          # Apple Calendar se (Shortcut)
-MARKS.update(load_marks(os.path.join(_here, "events.txt")))      # haath se likhi lines, ye jeetti hain
+MARKS = load_marks(os.path.join(_here, "calendar.txt"))  # Apple Calendar se (Shortcut)
+# events.txt ke rang bhi saath mein jud jate hain (override nahi hote)
+for _dt, _kinds in load_marks(os.path.join(_here, "events.txt")).items():
+    _lst = MARKS.setdefault(_dt, [])
+    for _k in _kinds:
+        if _k not in _lst:
+            _lst.append(_k)
 
 tz = ZoneInfo("Asia/Kolkata")
 now = datetime.now(tz)
@@ -104,7 +114,6 @@ for offset in (-1, 0, 1):
     yr = now.year + (m_idx // 12)
     mo = (m_idx % 12) + 1
     month_entries.append((yr, mo))
-
 
 INTER = "/usr/share/fonts/opentype/inter/Inter-%s.otf"
 FALLBACK = [
@@ -121,11 +130,36 @@ def load_font(px_size, weight="Medium"):
     return ImageFont.load_default()
 
 
+def draw_marked(d, cx, cy, r, kinds, sep="#161616"):
+    """1 event: poora dot. 2 events: left/right split. 3+ events: barabar pie slices."""
+    box = [(cx - r) * S, (cy - r) * S, (cx + r) * S, (cy + r) * S]
+    n = len(kinds)
+    if n == 1:
+        d.ellipse(box, fill=COLORS[kinds[0]])
+        return
+    if n == 2:
+        d.pieslice(box, 90, 270, fill=COLORS[kinds[0]])   # left
+        d.pieslice(box, -90, 90, fill=COLORS[kinds[1]])   # right
+        bounds = [90, 270]
+    else:
+        step = 360 / n
+        bounds = []
+        for i, k in enumerate(kinds):
+            a0 = -90 + i * step  # upar (12 baje) se shuru, clockwise
+            d.pieslice(box, a0, a0 + step, fill=COLORS[k])
+            bounds.append(a0)
+    # patli separator lines (nahi chahiye to ye loop hata do)
+    for a in bounds:
+        x = cx + r * math.cos(math.radians(a))
+        y = cy + r * math.sin(math.radians(a))
+        d.line([cx * S, cy * S, x * S, y * S], fill=sep, width=int(1.5 * S))
+
+
 # Thoda horizontally chipka hua / compact width (sketch ke box jaisa)
 cols = 7
 box_left = 215
 box_right = W - 215
-grid_w = box_right - box_left        # 749px (pehle se thoda zyada tight/compact)
+grid_w = box_right - box_left  # 749px (pehle se thoda zyada tight/compact)
 size = 42
 gap = (grid_w - cols * size) / (cols - 1)
 col_step = size + gap
@@ -140,14 +174,14 @@ month_heights = []
 total_months_h = 0
 for yr, mo in month_entries:
     start_col, days = calendar.monthrange(yr, mo)
-    start_col = (start_col + 1) % 7   # week Sunday se shuru
+    start_col = (start_col + 1) % 7  # week Sunday se shuru
     rows = (start_col + days + cols - 1) // cols
     mh = title_to_grid + (rows - 1) * row_step + size
     month_heights.append(mh)
     total_months_h += mh
-
 total_months_h += month_gap * max(0, len(month_entries) - 1)
-countdown_gap = 36                   # Aakhiri dot ke kaafi neeche clean gap ke liye
+
+countdown_gap = 36  # Aakhiri dot ke kaafi neeche clean gap ke liye
 countdown_h = 36
 full_block_h = top_weekday_gap + total_months_h + countdown_gap + countdown_h
 
@@ -171,9 +205,9 @@ y_cursor = y_week_top + top_weekday_gap
 
 for idx_m, (yr, mo) in enumerate(month_entries):
     start_col, days = calendar.monthrange(yr, mo)
-    start_col = (start_col + 1) % 7   # week Sunday se shuru
-    m_label = MONTHS[mo - 1].capitalize()
+    start_col = (start_col + 1) % 7  # week Sunday se shuru
 
+    m_label = MONTHS[mo - 1].capitalize()
     d.text(
         ((x_start + grid_w / 2) * S, y_cursor * S),
         m_label,
@@ -183,6 +217,7 @@ for idx_m, (yr, mo) in enumerate(month_entries):
     )
 
     y_grid = y_cursor + title_to_grid
+
     for day in range(1, days + 1):
         cell_date = date(yr, mo, day)
         idx = start_col + day - 1
@@ -204,13 +239,7 @@ for idx_m, (yr, mo) in enumerate(month_entries):
             )
             d.text((cx * S, cy * S), str(day), font=f_num, fill="#ffffff", anchor="mm")
         elif cell_date in MARKS:
-            kind = MARKS[cell_date]
-            col = COLORS[kind]
-            dot_r = size / 2
-            d.ellipse(
-                [(cx - dot_r) * S, (cy - dot_r) * S, (cx + dot_r) * S, (cy + dot_r) * S],
-                fill=col,
-            )
+            draw_marked(d, cx, cy, size / 2, MARKS[cell_date])
             d.text((cx * S, cy * S), str(day), font=f_num, fill="#161616", anchor="mm")
         else:
             dot_r = size / 2
@@ -225,12 +254,10 @@ for idx_m, (yr, mo) in enumerate(month_entries):
 # Aakhiri row ke neeche clean gap mein "<N> days left"
 last_dot_bottom = y_cursor - month_gap
 y_meta = last_dot_bottom + countdown_gap
-
 end_of_year = date(now.year, 12, 31)
 days_left = max(0, (end_of_year - today_date).days)
 label_text = (f"{days_left} day left in {now.year}" if days_left == 1
               else f"{days_left} days left in {now.year}")
-
 d.text(
     ((x_start + grid_w / 2) * S, y_meta * S),
     label_text,
@@ -243,7 +270,7 @@ d.text(
 NEXT_COUNT = 3
 nxt = [e for e in load_titled(os.path.join(_here, "calendar.txt")) if e[0] >= today_date]
 seen, upcoming = set(), []
-for dt_, kind_, title_ in nxt:          # ek hi din ka ek hi title dobara na aaye
+for dt_, kind_, title_ in nxt:  # ek hi din ka ek hi title dobara na aaye
     if (dt_, title_) in seen:
         continue
     seen.add((dt_, title_))
@@ -253,7 +280,7 @@ upcoming = upcoming[:NEXT_COUNT]
 if upcoming:
     f_next = load_font(24 * S, "Regular")
     f_next_b = load_font(24 * S, "Medium")
-    max_w = 500 * S                       # centre ki khali patti (buttons ke beech)
+    max_w = 500 * S  # centre ki khali patti (buttons ke beech)
     rows_ = []
     for dt_, kind_, title_ in upcoming:
         ds = f"{dt_.day:02d} {MONTHS[dt_.month - 1][:3].capitalize()}"
@@ -265,7 +292,8 @@ if upcoming:
         if t != title_:
             t = t.rstrip() + "\u2026"
         rows_.append((ds, dw, t, kind_))
-    dw_max = max(r[1] for r in rows_)        # date column ek jaisi chaudi, taaki titles seedhe rahein
+
+    dw_max = max(r[1] for r in rows_)  # date column ek jaisi chaudi, taaki titles seedhe rahein
     rows_ = [(ds, dw_max, t, k) for ds, dw, t, k in rows_]
     block_w = max(28 * S + dw + 14 * S + d.textlength(t, font=f_next) for ds, dw, t, k in rows_)
     x0 = (W * S - block_w) / 2
