@@ -11,7 +11,7 @@ MONTHS = ["JANUARY", "FEBRUARY", "MARCH", "APRIL", "MAY", "JUNE", "JULY",
 WEEKDAYS = ["S", "M", "T", "W", "T", "F", "S"]
 
 COLORS = {
-    "gold": "#f2b705","yellow": "#f2b705","blue": "#4ea8ff", "green": "#3fb87f", "pink": "#ff6fae",
+    "gold": "#f2b705", "blue": "#4ea8ff", "green": "#3fb87f", "pink": "#ff6fae",
     "red": "#e5484d", "teal": "#2dd4bf", "purple": "#a78bfa", "holiday": "#a78bfa",
 }
 
@@ -66,6 +66,26 @@ def load_marks(path):
                 kind = CAL_MAP.get(rest, "blue")
             marks[dt] = kind
     return marks
+
+
+def load_titled(path):
+    """calendar.txt: `DD-MM-YYYY colour Title...` -> [(date, colour, title)]. Title na ho to skip."""
+    out = []
+    if not os.path.exists(path):
+        return out
+    with open(path, encoding="utf-8") as fh:
+        for line in fh:
+            line = line.split("#", 1)[0].strip()
+            parts = line.split(None, 2)
+            if len(parts) < 3:
+                continue
+            dt = parse_date(parts[0])
+            kind = parts[1].lower()
+            if dt is None or kind not in COLORS or kind == "holiday":
+                continue
+            out.append((dt, kind, parts[2].strip()))
+    out.sort(key=lambda x: x[0])
+    return out
 
 
 _here = os.path.dirname(os.path.abspath(__file__))
@@ -217,5 +237,41 @@ d.text(
     fill="#e5774f",
     anchor="mt",
 )
+
+# ---- Next events (widgets ke neeche, flashlight/camera ke beech ki khali jagah) ----
+NEXT_COUNT = 3
+nxt = [e for e in load_titled(os.path.join(_here, "calendar.txt")) if e[0] >= today_date]
+seen, upcoming = set(), []
+for dt_, kind_, title_ in nxt:          # ek hi din ka ek hi title dobara na aaye
+    if (dt_, title_) in seen:
+        continue
+    seen.add((dt_, title_))
+    upcoming.append((dt_, kind_, title_))
+upcoming = upcoming[:NEXT_COUNT]
+
+if upcoming:
+    f_next = load_font(24 * S, "Regular")
+    f_next_b = load_font(24 * S, "Medium")
+    max_w = 500 * S                       # centre ki khali patti (buttons ke beech)
+    rows_ = []
+    for dt_, kind_, title_ in upcoming:
+        ds = f"{dt_.day} {MONTHS[dt_.month - 1][:3].capitalize()}"
+        dw = d.textlength(ds, font=f_next_b)
+        avail = max_w - dw - 40 * S
+        t = title_
+        while t and d.textlength(t, font=f_next) > avail:
+            t = t[:-1]
+        if t != title_:
+            t = t.rstrip() + "\u2026"
+        rows_.append((ds, dw, t, kind_))
+    block_w = max(28 * S + dw + 14 * S + d.textlength(t, font=f_next) for ds, dw, t, k in rows_)
+    x0 = (W * S - block_w) / 2
+    y0 = 2218 * S
+    for i, (ds, dw, t, kind_) in enumerate(rows_):
+        yy = y0 + i * 40 * S
+        r = 6 * S
+        d.ellipse([x0, yy - r, x0 + 2 * r, yy + r], fill=COLORS[kind_])
+        d.text((x0 + 28 * S, yy), ds, font=f_next_b, fill="#8e8e93", anchor="lm")
+        d.text((x0 + 28 * S + dw + 14 * S, yy), t, font=f_next, fill="#f2f2f7", anchor="lm")
 
 img.resize((W, H), Image.LANCZOS).save("wallpaper.png")
