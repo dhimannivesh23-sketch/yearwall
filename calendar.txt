@@ -3,7 +3,6 @@
 19-12-2026 red Apple music payment
 23-12-2026 green Hazarat Ali’s Birthday
 25-12-2026 green Christmas Day
-25-12-2026 yellow Marathon
 27-12-2026 yellow Marathon
 01-01-2027 green New Year’s Day
 15-01-2027 green Makar Sankranti
