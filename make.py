@@ -82,7 +82,7 @@ def load_titled(path):
                 continue
             dt = parse_date(parts[0])
             kind = parts[1].lower()
-            if dt is None or kind not in COLORS or kind in ("holiday", "green"):   # green = Holidays in India
+            if dt is None or kind not in COLORS:
                 continue
             out.append((dt, kind, parts[2].strip()))
     out.sort(key=lambda x: x[0])
