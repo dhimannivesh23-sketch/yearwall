@@ -252,7 +252,8 @@ cols = 7
 box_left = 215
 box_right = W - 215
 grid_w = box_right - box_left  # 749px (pehle se thoda zyada tight/compact)
-size = 42
+size = 42  # layout ke liye (position isi se), ise mat chhedo
+DOT = 47   # circle ka asli size (pehle 42)
 gap = (grid_w - cols * size) / (cols - 1)
 col_step = size + gap
 x_start = box_left
@@ -285,8 +286,34 @@ d = ImageDraw.Draw(img)
 
 f_month = load_font(23 * S, "Medium")
 f_week = load_font(18 * S, "Regular")
-f_num = load_font(18 * S, "Medium")
+f_num = load_font(21 * S, "Medium")  # pehle 18
 f_meta = load_font(23 * S, "Regular")
+
+# ---- Beete hue din: number dikhta hai, par dim ----
+# PAST_STYLE: "ghost" (dark circle + grey number), "ring" (sirf outline), "bare" (sirf number)
+PAST_STYLE = "ghost"
+PAST_FILL = "#2c2c2e"   # ghost circle ka rang
+PAST_RING = "#3a3a3c"   # ring ka rang
+PAST_NUM = "#8e8e93"    # beete din ka number
+
+
+def draw_past(cx, cy, day, kind):
+    r = DOT / 2
+    box = [(cx - r) * S, (cy - r) * S, (cx + r) * S, (cy + r) * S]
+    num_col = PAST_NUM
+    if PAST_STYLE == "ghost":
+        d.ellipse(box, fill=PAST_FILL)
+    elif PAST_STYLE == "ring":
+        d.ellipse(box, outline=PAST_RING, width=int(2 * S))
+    # beete event ka rang: number ke neeche chhota sa dot (yaad rahe kya tha)
+    if kind:
+        dr = 2.6
+        dy = cy + r * 0.62
+        d.ellipse([(cx - dr) * S, (dy - dr) * S, (cx + dr) * S, (dy + dr) * S], fill=COLORS[kind])
+        if PAST_STYLE == "ring":
+            d.ellipse(box, outline=COLORS[kind], width=int(2 * S))
+    d.text((cx * S, cy * S), str(day), font=f_num, fill=num_col, anchor="mm")
+
 
 # Top weekdays (ek baar)
 for c, wd in enumerate(WEEKDAYS):
@@ -318,13 +345,9 @@ for idx_m, (yr, mo) in enumerate(month_entries):
         cy = y_grid + r * row_step + size / 2
 
         if cell_date < today_date:
-            dot_r = size * 0.24
-            d.ellipse(
-                [(cx - dot_r) * S, (cy - dot_r) * S, (cx + dot_r) * S, (cy + dot_r) * S],
-                fill="#525257",
-            )
+            draw_past(cx, cy, day, MARKS.get(cell_date))
         elif cell_date == today_date:
-            dot_r = size / 2
+            dot_r = DOT / 2
             d.ellipse(
                 [(cx - dot_r) * S, (cy - dot_r) * S, (cx + dot_r) * S, (cy + dot_r) * S],
                 fill="#e5774f",
@@ -333,14 +356,14 @@ for idx_m, (yr, mo) in enumerate(month_entries):
         elif cell_date in MARKS:
             kind = MARKS[cell_date]
             col = COLORS[kind]
-            dot_r = size / 2
+            dot_r = DOT / 2
             d.ellipse(
                 [(cx - dot_r) * S, (cy - dot_r) * S, (cx + dot_r) * S, (cy + dot_r) * S],
                 fill=col,
             )
             d.text((cx * S, cy * S), str(day), font=f_num, fill="#161616", anchor="mm")
         else:
-            dot_r = size / 2
+            dot_r = DOT / 2
             d.ellipse(
                 [(cx - dot_r) * S, (cy - dot_r) * S, (cx + dot_r) * S, (cy + dot_r) * S],
                 fill="#f2f2f7",
