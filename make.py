@@ -51,7 +51,10 @@ CAL_MAP = {
 }
 
 
-def load_marks(path):
+CANON = {"yellow": "gold", "holiday": "green"}  # same rang ke alag naam ek hi maane jayein
+
+
+def load_marks(path, multi=None):
     """events.txt: har line `05-01-2027 blue`. Galat line chhod di jati hai, crash nahi hota."""
     marks = {}
     if not os.path.exists(path):
@@ -74,6 +77,10 @@ def load_marks(path):
             else:
                 kind = CAL_MAP.get(rest, "blue")
             marks[dt] = kind
+            if multi is not None:
+                k = CANON.get(kind, kind)
+                if k not in multi.setdefault(dt, []):
+                    multi[dt].append(k)
     return marks
 
 
@@ -217,8 +224,9 @@ def load_book(here):
 
 
 _here = os.path.dirname(os.path.abspath(__file__))
-MARKS = load_marks(os.path.join(_here, "calendar.txt"))  # Apple Calendar se (Shortcut)
-MARKS.update(load_marks(os.path.join(_here, "events.txt")))  # haath se likhi lines, ye jeetti hain
+MULTI = {}  # din -> us din ke saare alag rang (split dot ke liye)
+MARKS = load_marks(os.path.join(_here, "calendar.txt"), MULTI)  # Apple Calendar se (Shortcut)
+MARKS.update(load_marks(os.path.join(_here, "events.txt"), MULTI))  # haath se likhi lines, ye jeetti hain
 
 tz = ZoneInfo("Asia/Kolkata")
 now = datetime.now(tz)
@@ -355,12 +363,14 @@ for idx_m, (yr, mo) in enumerate(month_entries):
             d.text((cx * S, cy * S), str(day), font=f_num, fill="#ffffff", anchor="mm")
         elif cell_date in MARKS:
             kind = MARKS[cell_date]
-            col = COLORS[kind]
+            kinds = MULTI.get(cell_date) or [kind]
             dot_r = DOT / 2
-            d.ellipse(
-                [(cx - dot_r) * S, (cy - dot_r) * S, (cx + dot_r) * S, (cy + dot_r) * S],
-                fill=col,
-            )
+            bx = [(cx - dot_r) * S, (cy - dot_r) * S, (cx + dot_r) * S, (cy + dot_r) * S]
+            if len(kinds) >= 2:  # 2 events: aadha-aadha dot (left | right)
+                d.pieslice(bx, 90, 270, fill=COLORS[kinds[0]])
+                d.pieslice(bx, 270, 90, fill=COLORS[kinds[1]])
+            else:
+                d.ellipse(bx, fill=COLORS[kinds[0]])
             d.text((cx * S, cy * S), str(day), font=f_num, fill="#161616", anchor="mm")
         else:
             dot_r = DOT / 2
